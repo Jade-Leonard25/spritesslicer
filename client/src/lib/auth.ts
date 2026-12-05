@@ -26,6 +26,8 @@ export const auth = betterAuth({
           google: {
             clientId: googleClientId,
             clientSecret: googleClientSecret,
+            redirectURI:
+              'https://sprite-slicer-tools.netlify.app/api/auth/callback/google',
           },
         }
       : {},

@@ -9,7 +9,7 @@ export default defineConfig({
     url: process.env.DATABASE_URL!,
   },
 
-  schema: './src/db/schema.ts',
+  schema: './src/schema.ts',
 
   out: './drizzle',
 });
