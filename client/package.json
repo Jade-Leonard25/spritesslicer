@@ -12,7 +12,7 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.15",
+    "@astrojs/netlify": "^7.0.13",
     "@better-auth/drizzle-adapter": "^1.7.29",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^6.0.0",
