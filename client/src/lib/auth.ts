@@ -6,11 +6,12 @@ import { db } from '../db/db';
 
 const googleClientId = import.meta.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = import.meta.env.GOOGLE_CLIENT_SECRET;
+const baseURL = 'https://sprite-slicer-tools.netlify.app';
 
 export const auth = betterAuth({
   appName: 'FrameSlice',
 
-  baseURL: import.meta.env.BETTER_AUTH_URL,
+  baseURL,
 
   basePath: '/api/auth',
 
@@ -26,8 +27,7 @@ export const auth = betterAuth({
           google: {
             clientId: googleClientId,
             clientSecret: googleClientSecret,
-            redirectURI:
-              'https://sprite-slicer-tools.netlify.app/api/auth/callback/google',
+            redirectURI: `${baseURL}/api/auth/callback/google`,
           },
         }
       : {},
