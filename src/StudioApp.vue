@@ -54,7 +54,6 @@ const {
   endMapStroke,
   endSpriteStroke,
   excludedAnimationCount,
-  exitApp,
   exportBackground,
   exportCurrent,
   exportSliceBackground,
@@ -204,7 +203,6 @@ const {
         @update:project-name="project.name = $event"
         @save="saveCurrent"
         @save-as="saveAs"
-        @exit="exitApp"
       />
 
       <section v-if="workspace === 'slicer'" class="workspace">

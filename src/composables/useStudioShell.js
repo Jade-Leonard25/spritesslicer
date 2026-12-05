@@ -57,7 +57,6 @@ export function useStudioShell({
     if (action === "jpg") return "jpg";
     if (action === "zoom-in") return "zoom-in";
     if (action === "zoom-out") return "zoom-out";
-    if (action === "exit") return "exit";
   }
 
   return {

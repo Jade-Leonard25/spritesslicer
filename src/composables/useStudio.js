@@ -1,10 +1,5 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { isTauri } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { join } from "@tauri-apps/api/path";
-import { save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { writeFile } from "@tauri-apps/plugin-fs";
 import { useAccount } from "./useAccount.js";
 import { useStudioFiles } from "./useStudioFiles.js";
 import { useStudioCanvas } from "./useStudioCanvas.js";
@@ -210,7 +205,6 @@ const {
   imagePicker,
   projectPicker,
   mapPicker,
-  notify,
 });
 
 const {
@@ -627,7 +621,6 @@ async function exportSliceBackground(slice) {
     await saveImageFile(
       await canvasBlob(canvas, "image/png"),
       `${safeName(project.name)}-r${slice.row + 1}-c${slice.column + 1}-transparent.png`,
-      "png",
     );
     notify(`Exported transparent row ${slice.row + 1}, column ${slice.column + 1}.`);
   } catch (error) {
@@ -647,21 +640,12 @@ async function exportSlices(format) {
       project.verticalLines,
       project.horizontalLines,
     );
-    let directory = null;
-    if (isTauri()) {
-      directory = await openDialog({ directory: true, multiple: false, title: "Choose an export folder" });
-      if (!directory) return;
-    }
     for (const slice of slices) {
       const canvas = createSliceCanvas(slice);
       const mime = format === "jpg" ? "image/jpeg" : "image/png";
       const blob = await canvasBlob(canvas, mime);
       const filename = `${safeName(project.name)}-r${slice.row + 1}-c${slice.column + 1}.${format}`;
-      if (directory) {
-        await writeFile(await join(directory, filename), new Uint8Array(await blob.arrayBuffer()));
-      } else {
-        downloadBlob(blob, filename);
-      }
+      downloadBlob(blob, filename);
     }
     notify(`Exported ${slices.length} ${format.toUpperCase()} slices.`);
   } catch (error) {
@@ -712,14 +696,12 @@ async function openProject() {
   }
 }
 
-async function saveProject(asNew = false) {
+async function saveProject() {
   try {
     const content = JSON.stringify(projectSnapshot(), null, 2);
     projectPath.value = await saveTextFile(
       content,
       `${safeName(project.name)}.slc`,
-      "slc",
-      asNew ? "" : projectPath.value,
     );
     if (projectPath.value) notify(`Saved project to ${projectPath.value}.`);
   } catch (error) {
@@ -1474,10 +1456,10 @@ function newMap() {
   nextTick(drawMapPreview);
 }
 
-async function saveMap(asNew = false) {
+async function saveMap() {
   try {
     const content = JSON.stringify(mapDoc.value, null, 2);
-    const path = await saveTextFile(content, "map.slcmap", "slcmap", asNew ? "" : projectPath.value);
+    const path = await saveTextFile(content, "map.slcmap");
     if (path) {
       projectPath.value = path;
       notify(`Saved map to ${path}.`);
@@ -1600,15 +1582,7 @@ async function exportSprite() {
   if (!spriteCanvas.value) return;
   try {
     const blob = await canvasBlob(spriteCanvas.value, "image/png");
-    if (isTauri()) {
-      const path = await saveDialog({
-        defaultPath: `sprite-${spriteSize.value}x${spriteSize.value}.png`,
-        filters: [{ name: "PNG image", extensions: ["png"] }],
-      });
-      if (path) await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
-    } else {
-      downloadBlob(blob, `sprite-${spriteSize.value}x${spriteSize.value}.png`);
-    }
+    downloadBlob(blob, `sprite-${spriteSize.value}x${spriteSize.value}.png`);
     notify("Sprite exported as PNG.");
   } catch (error) {
     notify(`Couldn't export sprite: ${error.message}`);
@@ -1619,15 +1593,7 @@ async function exportBackground() {
   if (!bgCanvas.value) return;
   try {
     const blob = await canvasBlob(bgCanvas.value, "image/png");
-    if (isTauri()) {
-      const path = await saveDialog({
-        defaultPath: `${safeName(bgImageName.value).replace(/\.[^.]+$/, "")}-transparent.png`,
-        filters: [{ name: "PNG image", extensions: ["png"] }],
-      });
-      if (path) await writeFile(path, new Uint8Array(await blob.arrayBuffer()));
-    } else {
-      downloadBlob(blob, `${safeName(bgImageName.value)}-transparent.png`);
-    }
+    downloadBlob(blob, `${safeName(bgImageName.value)}-transparent.png`);
     notify("Transparent PNG exported.");
   } catch (error) {
     notify(`Couldn't export PNG: ${error.message}`);
@@ -1637,14 +1603,14 @@ async function exportBackground() {
 
 async function saveCurrent() {
   closeMenu();
-  if (workspace.value === "map") return saveMap(false);
-  return saveProject(false);
+  if (workspace.value === "map") return saveMap();
+  return saveProject();
 }
 
 async function saveAs() {
   closeMenu();
-  if (workspace.value === "map") return saveMap(true);
-  return saveProject(true);
+  if (workspace.value === "map") return saveMap();
+  return saveProject();
 }
 
 async function exportCurrent(format) {
@@ -1655,17 +1621,11 @@ async function exportCurrent(format) {
     await nextTick(drawMapPreview);
     if (mapCanvas.value) {
       const blob = await canvasBlob(mapCanvas.value, "image/png");
-      await saveImageFile(blob, "map.png", "png");
+      await saveImageFile(blob, "map.png");
     }
     return;
   }
   if (workspace.value === "background") return exportBackground();
-}
-
-async function exitApp() {
-  closeMenu();
-  if (isTauri()) await getCurrentWindow().close();
-  else window.close();
 }
 
 function runMenuAction(action) {
@@ -1682,7 +1642,7 @@ function runMenuAction(action) {
   } else if (action === "zoom-out") {
     project.zoom = Math.max(25, project.zoom - 10);
     drawSlicer();
-  } else if (action === "exit") exitApp();
+  }
 }
 
 function changeSlicerPage(delta) {
@@ -1757,7 +1717,6 @@ onUnmounted(() => {
     endMapStroke,
     endSpriteStroke,
     excludedAnimationCount,
-    exitApp,
     exportBackground,
     exportCurrent,
     exportSliceBackground,

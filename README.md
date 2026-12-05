@@ -1,8 +1,8 @@
 # FrameSlice
 
-FrameSlice is a local-first desktop studio for making 2D game assets. It combines sprite-sheet slicing, pixel drawing, frame animation, tile-map editing, and flat-background removal in one Tauri app.
+FrameSlice is a local-first browser studio for making 2D game assets. It combines sprite-sheet slicing, pixel drawing, frame animation, tile-map editing, and flat-background removal.
 
-The desktop app is built with Tauri 2, Vue 3, and Vite. Its image and map editing runs in the frontend; there is no cloud account or remote processing service.
+The app is built with Vue 3 and Vite. Its image and map editing runs in the browser; there is no cloud account or remote processing service.
 
 ## Workspaces
 
@@ -23,28 +23,25 @@ The slicer supports up to 64 rows and 64 columns. The animator uses up to 120 in
 ### Requirements
 
 - [Bun](https://bun.sh/) for JavaScript dependencies and scripts.
-- [Rust](https://www.rust-lang.org/tools/install) and the platform prerequisites required by [Tauri](https://tauri.app/start/prerequisites/) to run or package the desktop app.
 
-### Run the desktop app
+### Run the app
 
 From the repository root:
 
 ```sh
 bun install
-bun run desktop
+bun run dev
 ```
 
-`bun run desktop` starts Tauri and the Vite development server. To run only the frontend in a browser, use `bun run dev` (Vite serves on port 1420).
+Vite serves the app at `http://localhost:1420`.
 
 ### Build
 
 ```sh
-bun run build                  # Build the Vue frontend into ./dist
-bun run desktop:build          # Build Tauri bundles for the current platform
-bun run desktop:build:windows  # Build a Windows NSIS installer
+bun run build
 ```
 
-The Windows GitHub Actions workflow runs for `v*` tags or manually and uploads its `.exe` installer as a workflow artifact. It does not publish a GitHub Release.
+The production frontend is generated in `dist/`.
 
 ## Using the workspaces
 
@@ -76,9 +73,9 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 ## Files, accounts, and privacy
 
 - `.slc` slicer projects and `.slcmap` maps are JSON-based files saved where you choose. A project stores its source image in the project data.
-- Sprite drafts and the sprite palette are stored in this app’s local browser/WebView storage.
+- Sprite drafts and the sprite palette are stored in this app’s local browser storage.
 - Sign-up and sign-in are local convenience features, not a cloud identity service. Account records and the active session are stored in local storage; passwords are stored as salted PBKDF2-SHA-256 hashes. Do not treat this local profile as protection from someone who can access the same device profile.
-- Image editing and exports happen on the device. Tauri uses native file dialogs; browser mode uses file pickers and downloads.
+- Image editing and exports happen on the device. The app uses browser file pickers and downloads.
 
 ## Keyboard and canvas controls
 
@@ -89,7 +86,7 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 ## Astro client
 
-`client/` is a separate Astro site containing the FrameSlice landing page and product documentation. It is not the frontend bundled into the Tauri desktop app.
+`client/` is a separate Astro site containing the FrameSlice landing page and product documentation.
 
 - **App:** [spritesslicer.vercel.app](https://spritesslicer.vercel.app/)
 - **Landing page and documentation:** [sprite-slicer-tools.netlify.app](https://sprite-slicer-tools.netlify.app/)
@@ -102,14 +99,12 @@ bun run build
 bun run preview
 ```
 
-The documentation page is available at `/documentation/`. Astro build output goes to `client/dist`; the desktop app uses the root `dist` directory.
+The documentation page is available at `/documentation/`. Astro build output goes to `client/dist`; the app frontend uses the root `dist` directory.
 
 ## Project structure
 
 ```text
 src/                  Vue application and editing workspaces
 src/engine.js         Image slicing, map, validation, and background-removal logic
-src-tauri/            Tauri 2 app configuration and Rust shell
 client/               Astro landing page and documentation site
-.github/workflows/    Windows installer build
 ```

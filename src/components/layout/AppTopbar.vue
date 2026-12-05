@@ -16,7 +16,6 @@ defineEmits([
   "update:project-name",
   "save",
   "save-as",
-  "exit",
 ]);
 </script>
 
@@ -34,8 +33,6 @@ defineEmits([
         <div class="menu-separator"></div>
         <Button unstyled @click="$emit('run-menu', 'png')">Export PNG</Button>
         <Button v-if="showJpgExport" unstyled @click="$emit('run-menu', 'jpg')">Export JPG</Button>
-        <div class="menu-separator"></div>
-        <Button unstyled @click="$emit('run-menu', 'exit')">Exit FrameSlice</Button>
       </div>
     </div>
     <div class="menu-wrap">
@@ -53,6 +50,5 @@ defineEmits([
     </div>
     <Button class="btn primary top-save" @click="$emit('save')">Save</Button>
     <Button class="btn top-save-as" @click="$emit('save-as')">Save as</Button>
-    <Button class="icon-button" title="Exit FrameSlice" @click="$emit('exit')">×</Button>
   </header>
 </template>

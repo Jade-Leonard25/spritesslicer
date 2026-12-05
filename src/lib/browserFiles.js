@@ -20,10 +20,6 @@ export function bytesToDataUrl(bytes, name) {
   return `data:${mime};base64,${base64FromBytes(bytes)}`;
 }
 
-export function fileNameFromPath(path) {
-  return path.split(/[\\/]/).at(-1) || "image";
-}
-
 export function safeName(value) {
   return (value || "frameslice")
     .trim()
