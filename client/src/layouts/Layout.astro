@@ -15,6 +15,10 @@ const {
 		description: defaultDescription,
 	},
 } = Astro.props;
+const canonicalUrl = new URL(
+	Astro.url.pathname,
+	Astro.site ?? new URL('https://sprite-slicer-tools.netlify.app'),
+).href;
 ---
 
 <!doctype html>
@@ -23,11 +27,13 @@ const {
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="canonical" href={canonicalUrl} />
 		<meta name="theme-color" content="#111116" />
 		<meta name="description" content={description} />
 		<meta name="generator" content={Astro.generator} />
 		<meta property="og:type" content="website" />
 		<meta property="og:site_name" content="FrameSlice" />
+		<meta property="og:url" content={canonicalUrl} />
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
 		<meta property="og:locale" content="en_US" />

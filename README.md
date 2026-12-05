@@ -91,6 +91,9 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 `client/` is a separate Astro site containing the FrameSlice landing page and product documentation. It is not the frontend bundled into the Tauri desktop app.
 
+- **App:** [spritesslicer.vercel.app](https://spritesslicer.vercel.app/)
+- **Landing page and documentation:** [sprite-slicer-tools.netlify.app](https://sprite-slicer-tools.netlify.app/)
+
 ```sh
 cd client
 bun install
