@@ -9,3 +9,4 @@ This template should help get you started developing with Tauri + Vue 3 in Vite.
 # spritesslicer
 # spritesslicer
 # spritesslicer
+# spritesslicer
