@@ -1,0 +1,193 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const title = 'FrameSlice Documentation | Workspaces, Projects & Exports';
+const description =
+	'Learn how to use FrameSlice to slice sprite sheets, draw sprites, animate frames, build tile maps, and remove image backgrounds.';
+const sections = [
+	['getting-started', 'Getting started'],
+	['image-slicer', 'Image slicer'],
+	['sprite-creator', 'Sprite creator'],
+	['sprite-animator', 'Sprite animator'],
+	['map-creator', 'Map creator'],
+	['background-remover', 'Background remover'],
+	['files-privacy', 'Files & privacy'],
+	['controls', 'Controls'],
+	['builds', 'Builds'],
+];
+const structuredData = {
+	'@context': 'https://schema.org',
+	'@type': 'TechArticle',
+	headline: 'FrameSlice Documentation',
+	description,
+};
+---
+
+<Layout title={title} description={description} structuredData={structuredData}>
+	<main class="mx-auto min-h-screen max-w-7xl px-6 pb-20 sm:px-10">
+		<header class="flex items-center justify-between border-b border-line py-5">
+			<a href="/" class="flex items-center gap-3" aria-label="FrameSlice home">
+				<span class="grid size-9 grid-cols-3 grid-rows-3 gap-1" aria-hidden="true">
+					<span class="rounded-sm bg-coral"></span><span class="rounded-sm bg-coral"></span><span></span>
+					<span class="rounded-sm bg-coral"></span><span class="rounded-sm bg-violet"></span><span class="rounded-sm bg-violet"></span>
+					<span></span><span class="rounded-sm bg-violet"></span><span class="rounded-sm bg-violet"></span>
+				</span>
+				<span class="font-bold tracking-tight text-white">FrameSlice <span class="font-normal text-muted">/ Docs</span></span>
+			</a>
+			<a class="text-sm font-semibold text-muted transition hover:text-white" href="/">Back to home <span aria-hidden="true">↗</span></a>
+		</header>
+
+		<section class="max-w-3xl pb-12 pt-16 sm:pt-20">
+			<p class="text-xs font-bold tracking-[0.2em] text-mint">PRODUCT DOCUMENTATION</p>
+			<h1 class="mt-4 text-4xl font-semibold tracking-[-0.05em] text-white sm:text-6xl">Make more room to create.</h1>
+			<p class="mt-5 max-w-2xl text-base leading-7 text-muted sm:text-lg">
+				FrameSlice is a local-first desktop studio for pixel art and 2D game assets. Use its focused
+				workspaces to turn source images into sprites, animations, tile maps, and transparent PNGs.
+			</p>
+		</section>
+
+		<div class="grid gap-12 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-16">
+			<aside class="lg:sticky lg:top-8 lg:self-start">
+				<p class="mb-3 text-[10px] font-bold tracking-[0.18em] text-muted">ON THIS PAGE</p>
+				<nav aria-label="Documentation contents" class="flex flex-wrap gap-2 lg:flex-col lg:gap-1">
+					{sections.map(([id, label]) => (
+						<a class="rounded-lg px-3 py-2 text-sm text-muted transition hover:bg-white/5 hover:text-white" href={`#${id}`}>
+							{label}
+						</a>
+					))}
+				</nav>
+			</aside>
+
+			<article class="min-w-0 space-y-14">
+				<section id="getting-started" class="scroll-mt-8">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Getting started</h2>
+					<p class="mt-3 leading-7 text-muted">
+						Install <a class="text-violet underline decoration-violet/40 underline-offset-4" href="https://bun.sh/">Bun</a>
+						and the <a class="text-violet underline decoration-violet/40 underline-offset-4" href="https://tauri.app/start/prerequisites/">Tauri platform prerequisites</a>,
+						then run the desktop app from the repository root:
+					</p>
+					<pre class="mt-5 overflow-x-auto rounded-xl border border-line bg-[#191920] p-5 text-sm leading-7 text-[#dedbe7]"><code>bun install
+bun run desktop</code></pre>
+					<p class="mt-4 leading-7 text-muted">
+						On first launch, create a local profile. Sign-up and sign-in stay on this device; there is
+						no cloud account. You can also run the Vue frontend in a browser with <code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">bun run dev</code>.
+					</p>
+				</section>
+
+				<section id="image-slicer" class="scroll-mt-8 border-t border-line pt-10">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Image slicer</h2>
+					<p class="mt-3 leading-7 text-muted">
+						Open a sprite sheet, set the number of rows and columns, and drag the guides to fit the
+						artwork. The preview panel shows the resulting slices; each page displays up to 48 previews.
+						You can exclude individual slices from animation or remove a slice’s background using the
+						current background-removal settings.
+					</p>
+					<p class="mt-3 leading-7 text-muted">
+						Export PNG or JPG to save each slice as an individual image. Save the editable source and
+						guides as a <code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">.slc</code> project.
+					</p>
+				</section>
+
+				<section id="sprite-creator" class="scroll-mt-8 border-t border-line pt-10">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Sprite creator</h2>
+					<p class="mt-3 leading-7 text-muted">
+						Choose a 16 × 16, 32 × 32, or 64 × 64 canvas. Draw with pencil, erase, fill a connected
+						region, or sample a painted color with the eyedropper. Horizontal and vertical mirroring
+						help with symmetrical designs. Edit the palette to save up to 32 colors on this device.
+					</p>
+					<p class="mt-3 leading-7 text-muted">
+						Undo and redo edits, use the live preview, and export a transparent PNG. <strong>Save draft</strong>
+						stores the current sprite in local browser/WebView storage so it can be restored on this device.
+					</p>
+				</section>
+
+				<section id="sprite-animator" class="scroll-mt-8 border-t border-line pt-10">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Sprite animator</h2>
+					<p class="mt-3 leading-7 text-muted">
+						Open the animator after loading a sheet in the slicer. Included slices become frames; drag
+						frames to reorder them, set a frame duration from 40 to 1000 ms, and play or pause the loop.
+						The animator accepts up to 120 frames and exports them left-to-right as a PNG spritesheet.
+					</p>
+				</section>
+
+				<section id="map-creator" class="scroll-mt-8 border-t border-line pt-10">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Map creator</h2>
+					<p class="mt-3 leading-7 text-muted">
+						Import a tile atlas and choose its source tile width and height. Select one tile or drag a
+						rectangular region in the atlas, then paint, erase, fill, or sample tiles in the top-down
+						editor. Add and select layers, toggle their visibility, and resize the map.
+					</p>
+					<p class="mt-3 leading-7 text-muted">
+						The isometric preview is read-only and does not change map data. Save the editable map as
+						<code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">.slcmap</code> or export the
+						top-down map as PNG.
+					</p>
+				</section>
+
+				<section id="background-remover" class="scroll-mt-8 border-t border-line pt-10">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Background remover</h2>
+					<p class="mt-3 leading-7 text-muted">
+						Open an image and adjust color tolerance and alpha cutoff. The remover samples the dominant
+						opaque edge color and flood-fills matching pixels connected to the image boundary; matching
+						color enclosed by the artwork stays. Optionally trim dark fringe, then export a transparent PNG.
+					</p>
+				</section>
+
+				<section id="files-privacy" class="scroll-mt-8 border-t border-line pt-10">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Files, limits & privacy</h2>
+					<div class="mt-4 overflow-x-auto rounded-xl border border-line">
+						<table class="w-full min-w-[560px] border-collapse text-left text-sm">
+							<caption class="sr-only">Supported formats and project limits</caption>
+							<thead class="bg-white/[0.03] text-xs uppercase tracking-wider text-muted">
+								<tr><th class="px-4 py-3 font-semibold">Item</th><th class="px-4 py-3 font-semibold">Supported values</th></tr>
+							</thead>
+							<tbody class="divide-y divide-line text-muted">
+								<tr><th class="px-4 py-3 font-medium text-white">Image formats</th><td class="px-4 py-3">PNG, JPG/JPEG, WEBP, BMP</td></tr>
+								<tr><th class="px-4 py-3 font-medium text-white">Slicer / atlas image size</th><td class="px-4 py-3">Under 64 MB; maximum 4096 × 4096 px and 16,777,216 pixels</td></tr>
+								<tr><th class="px-4 py-3 font-medium text-white">Slicer grid</th><td class="px-4 py-3">1–64 rows and columns</td></tr>
+								<tr><th class="px-4 py-3 font-medium text-white">Animation</th><td class="px-4 py-3">Up to 120 frames; 40–1000 ms per frame</td></tr>
+								<tr><th class="px-4 py-3 font-medium text-white">Maps</th><td class="px-4 py-3">Up to 500 × 500 cells and 64 layers; tile dimensions 1–512 px</td></tr>
+							</tbody>
+						</table>
+					</div>
+					<ul class="mt-5 space-y-3 pl-5 leading-7 text-muted marker:text-mint">
+						<li><code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">.slc</code> projects are JSON and include the source image data and slicer guides.</li>
+						<li><code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">.slcmap</code> files store map dimensions, layers, tileset data, and tile placements.</li>
+						<li>Sprite drafts, palettes, local account records, and the active session use local browser/WebView storage. Image work and export happen on-device.</li>
+						<li>Local sign-in is not a cloud identity service or a security boundary from other users of the same device profile.</li>
+					</ul>
+				</section>
+
+				<section id="controls" class="scroll-mt-8 border-t border-line pt-10">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Controls</h2>
+					<dl class="mt-4 grid gap-3 sm:grid-cols-2">
+						<div class="rounded-xl border border-line bg-white/[0.02] p-4"><dt class="font-semibold text-white">Ctrl/Cmd + Z</dt><dd class="mt-1 text-sm leading-6 text-muted">Undo in the slicer, sprite creator, map creator, and background remover; undo frame-order/duration edits in the animator.</dd></div>
+						<div class="rounded-xl border border-line bg-white/[0.02] p-4"><dt class="font-semibold text-white">Esc</dt><dd class="mt-1 text-sm leading-6 text-muted">Close the map preview or context menu.</dd></div>
+						<div class="rounded-xl border border-line bg-white/[0.02] p-4"><dt class="font-semibold text-white">Scroll wheel</dt><dd class="mt-1 text-sm leading-6 text-muted">Zoom the active canvas.</dd></div>
+						<div class="rounded-xl border border-line bg-white/[0.02] p-4"><dt class="font-semibold text-white">Middle mouse drag</dt><dd class="mt-1 text-sm leading-6 text-muted">Pan the canvas.</dd></div>
+					</dl>
+				</section>
+
+				<section id="builds" class="scroll-mt-8 border-t border-line pt-10">
+					<h2 class="text-2xl font-semibold tracking-tight text-white">Builds & the web client</h2>
+					<p class="mt-3 leading-7 text-muted">
+						From the repository root, <code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">bun run desktop:build</code>
+						builds Tauri bundles for the current platform. <code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">bun run desktop:build:windows</code>
+						builds the Windows NSIS installer. The current GitHub Actions workflow uploads that installer as an artifact; it does not publish a release.
+					</p>
+					<p class="mt-3 leading-7 text-muted">
+						The separate Astro landing page and this documentation site live in <code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">client/</code>.
+						Run its commands from that directory; its output is <code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">client/dist</code>,
+						while the desktop app bundles the root <code class="rounded bg-white/5 px-1.5 py-0.5 text-sm text-white">dist</code>.
+					</p>
+				</section>
+
+				<div class="border-t border-line pt-8">
+					<a class="inline-flex items-center gap-2 rounded-full bg-coral px-5 py-3 text-sm font-bold text-ink transition hover:bg-[#ff927d]" href="/">
+						Back to FrameSlice <span aria-hidden="true">↗</span>
+					</a>
+				</div>
+			</article>
+		</div>
+	</main>
+</Layout>

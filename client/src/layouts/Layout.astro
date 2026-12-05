@@ -1,5 +1,20 @@
 ---
 import '../styles/global.css';
+
+const defaultTitle = 'FrameSlice | Pixel Art & Sprite Sheet Studio';
+const defaultDescription =
+	'Create pixel art, slice sprite sheets, animate frames, build tile maps, and remove image backgrounds with FrameSlice.';
+const {
+	title = defaultTitle,
+	description = defaultDescription,
+	structuredData = {
+		'@context': 'https://schema.org',
+		'@type': 'SoftwareApplication',
+		name: 'FrameSlice',
+		applicationCategory: 'MultimediaApplication',
+		description: defaultDescription,
+	},
+} = Astro.props;
 ---
 
 <!doctype html>
@@ -9,12 +24,18 @@ import '../styles/global.css';
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="theme-color" content="#111116" />
-		<meta
-			name="description"
-			content="FrameSlice is a focused pixel art studio for slicing sprite sheets, drawing sprites, animating frames, building maps, and removing backgrounds."
-		/>
+		<meta name="description" content={description} />
 		<meta name="generator" content={Astro.generator} />
-		<title>FrameSlice — Pixel art, all in one place</title>
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="FrameSlice" />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:locale" content="en_US" />
+		<meta name="twitter:card" content="summary" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<title>{title}</title>
+		<script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
 	</head>
 	<body>
 		<slot />
