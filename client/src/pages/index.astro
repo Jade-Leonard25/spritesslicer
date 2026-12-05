@@ -4,13 +4,39 @@ import Layout from '../layouts/Layout.astro';
 const workspaces = [
 	['01', 'Image slicer', 'Turn a sprite sheet into clean, ready-to-use frames.'],
 	['02', 'Sprite creator', 'Draw pixel art on a simple, focused canvas.'],
-	['03', 'Sprite animator', 'Arrange frames, tune timing, and export a spritesheet.'],
+	['03', 'Sprite animator', 'Arrange frames, tune timing, and animate sprites.'],
 	['04', 'Map builder', 'Compose layered worlds from your own tile atlases.'],
 	['05', 'Background remover', 'Clean up image edges and make assets transparent.'],
 ];
+const title =
+	'FrameSlice - Free Sprite Editor, Pixel Art Animator & Sprite Sheet Tool';
+const description =
+	'Create pixel art, animate and mirror sprites, and slice sprite sheets with FrameSlice. A simple game art editor for beginners, indie developers, and professional artists.';
+const structuredData = {
+	'@context': 'https://schema.org',
+	'@type': 'SoftwareApplication',
+	name: 'FrameSlice',
+	alternateName: 'FrameSlice Pixel Art Studio',
+	applicationCategory: 'MultimediaApplication',
+	operatingSystem: 'Web, Windows, macOS, Linux',
+	description,
+	offers: {
+		'@type': 'Offer',
+		price: '0',
+		priceCurrency: 'USD',
+	},
+	featureList: [
+		'Pixel art sprite editor',
+		'Sprite sheet slicing',
+		'Frame-by-frame sprite animation',
+		'Horizontal and vertical sprite mirroring',
+		'Tile map builder',
+		'Image background removal',
+	],
+};
 ---
 
-<Layout>
+<Layout title={title} description={description} structuredData={structuredData}>
 	<main>
 		<header class="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-5 sm:px-10">
 			<a href="#" class="flex items-center gap-3" aria-label="FrameSlice home">
@@ -46,16 +72,17 @@ const workspaces = [
 			<div class="max-w-2xl">
 				<p class="mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-muted">
 					<span class="size-1.5 rounded-full bg-mint"></span>
-					A focused studio for 2D game art
+					A sprite editor for beginners and professionals
 				</p>
 				<h1 class="text-5xl font-semibold leading-[1.04] tracking-[-0.055em] text-white sm:text-6xl lg:text-7xl">
-					Make your next world,
-					<span class="text-coral">one pixel</span>
-					at a time.
+					Create, mirror, and animate
+					<span class="text-coral">game-ready sprites</span>
+					in one place.
 				</h1>
 				<p class="mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
-					From the first sprite to the final tileset, bring your game art workflow together in one
-					calm, capable workspace.
+					FrameSlice is a pixel art and sprite editor built for beginners and pro creators.
+					Draw every pixel, animate frame-by-frame, mirror artwork, slice sprite sheets, and export
+					game assets from one focused workspace.
 				</p>
 				<div class="mt-8 flex flex-wrap items-center gap-4">
 					<a
@@ -202,8 +229,8 @@ const workspaces = [
 					<div class="flex flex-col justify-between rounded-2xl border border-dashed border-line bg-white/[0.02] p-6">
 						<span class="text-2xl text-coral" aria-hidden="true">✳</span>
 						<div>
-							<p class="text-sm font-semibold text-white">A little more room to create.</p>
-							<p class="mt-2 text-sm leading-6 text-muted">One studio, ready for whatever your next game needs.</p>
+							<p class="text-sm font-semibold text-white">AI automation <span class="ml-1 text-coral">Coming soon</span></p>
+							<p class="mt-2 text-sm leading-6 text-muted">AI-assisted sprite creation and animation automation are on the roadmap.</p>
 						</div>
 					</div>
 				</div>
