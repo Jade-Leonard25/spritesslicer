@@ -11,6 +11,8 @@ const baseURL =
   (process.env.VERCEL_PROJECT_PRODUCTION_URL
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
     : 'http://localhost:4321');
+const dashboardUrl =
+  process.env.PUBLIC_DASHBOARD_URL ?? 'https://dashboard-spriteslicer.netlify.app';
 
 export const auth = betterAuth({
   appName: 'FrameSlice',
@@ -55,7 +57,7 @@ export const auth = betterAuth({
   trustedOrigins: [
     'http://localhost:4321',
     'https://spritesslicer.vercel.app',
-    'https://dashboard-spriteslicer.vercel.app',
+    new URL(dashboardUrl).origin,
     baseURL,
   ],
 });

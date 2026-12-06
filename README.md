@@ -2,7 +2,7 @@
 
 FrameSlice is a local-first browser studio for making 2D game assets. It combines sprite-sheet slicing, pixel drawing, frame animation, tile-map editing, and flat-background removal.
 
-The app is built with Vue 3 and Vite. Its image and map editing runs in the browser; there is no cloud account or remote processing service.
+The dashboard is built with Vue 3 and Vite. Image and map editing runs in the browser; Better Auth accounts are managed by the Astro site on Vercel, while projects and assets stay local to the browser.
 
 ## Workspaces
 
@@ -74,8 +74,9 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 - `.slc` slicer projects and `.slcmap` maps are JSON-based files saved where you choose. A project stores its source image in the project data.
 - Sprite drafts and the sprite palette are stored in this app’s local browser storage.
-- Sign-up and sign-in are local convenience features, not a cloud identity service. Account records and the active session are stored in local storage; passwords are stored as salted PBKDF2-SHA-256 hashes. Do not treat this local profile as protection from someone who can access the same device profile.
-- Image editing and exports happen on the device. The app uses browser file pickers and downloads.
+- Better Auth manages sign-up and sign-in on the Vercel Astro site. The Netlify dashboard exchanges a short-lived, single-use ticket for an eight-hour signed token, keeps it in `sessionStorage`, and verifies it against Vercel before opening studio routes. This is a bearer token, not an HttpOnly cookie; keep the Vercel API secret private and the token lifetime short.
+- Display-name preferences, drafts, and editor state are stored locally. Image processing and exports happen on the device.
+- The app uses browser file pickers and downloads.
 
 ## Keyboard and canvas controls
 
@@ -86,10 +87,10 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 ## Astro client
 
-`client/` is a separate Astro site containing the FrameSlice landing page and product documentation.
+`client/` is a separate Astro site containing the FrameSlice landing page, Better Auth sign-in, and product documentation.
 
-- **App:** [spritesslicer.vercel.app](https://spritesslicer.vercel.app/)
-- **Landing page and documentation:** [sprite-slicer-tools.netlify.app](https://sprite-slicer-tools.netlify.app/)
+- **Landing page, authentication, and API:** [spritesslicer.vercel.app](https://spritesslicer.vercel.app/)
+- **Dashboard:** [dashboard-spriteslicer.netlify.app](https://dashboard-spriteslicer.netlify.app/)
 
 ```sh
 cd client
@@ -100,6 +101,8 @@ bun run preview
 ```
 
 The documentation page is available at `/documentation/`. Astro build output goes to `client/dist`; the app frontend uses the root `dist` directory.
+
+Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PUBLIC_SITE_URL`, `PUBLIC_DASHBOARD_URL`, and `DASHBOARD_SESSION_SECRET` in Vercel. `DASHBOARD_SESSION_SECRET` must be at least 32 characters. Apply `client/drizzle/0001_dashboard_ticket_exchange.sql` to Postgres before using dashboard sign-in. Netlify builds the root Vue app using `netlify.toml`; its `VITE_AUTH_URL` points to the Vercel site.
 
 ## Project structure
 

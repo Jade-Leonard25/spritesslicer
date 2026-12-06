@@ -73,9 +73,26 @@ export const verification = pgTable(
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
 
+export const dashboardTicket = pgTable(
+  "dashboard_ticket",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    state: text("state").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("dashboard_ticket_expiresAt_idx").on(table.expiresAt),
+    index("dashboard_ticket_userId_idx").on(table.userId),
+  ],
+);
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
+  dashboardTickets: many(dashboardTicket),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({

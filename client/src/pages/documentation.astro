@@ -2,6 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 
 export const prerender = true;
+const dashboardUrl =
+	import.meta.env.PUBLIC_DASHBOARD_URL ?? 'https://dashboard-spriteslicer.netlify.app';
 
 const title = 'FrameSlice Documentation | Functions & Workspaces';
 const description =
@@ -26,8 +28,8 @@ const functionGroups = [
 		name: 'Application setup',
 		items: [
 			['useStudio()', 'Creates the complete studio state, workspace actions, composables, watchers, and keyboard handlers.'],
-			['readSession()', 'Reads and validates the local session record from browser storage.'],
-			['hasSession()', 'Checks that a local session has both an email and name before Vue Router allows studio routes.'],
+			['getDashboardSession()', 'Asks the Vercel API to verify the short-lived dashboard token before Vue Router allows studio routes.'],
+			['exchangeDashboardTicket(ticket, state)', 'Redeems a short-lived, single-use Vercel sign-in ticket for the dashboard token.'],
 			['renderActiveWorkspace()', 'Redraws the canvas for the active workspace after route or state changes.'],
 		],
 	},
@@ -109,9 +111,7 @@ const functionGroups = [
 			['canvasBlob(canvas, type, quality)', 'Encodes a canvas to PNG or JPEG as a Blob.'],
 			['zoomCanvas(event, editor)', 'Zooms slicer, sprite, map, preview, or background canvases.'],
 			['startCanvasPan() / moveCanvasPan() / endCanvasPan()', 'Pan a canvas with the middle mouse button.'],
-			['authenticate()', 'Registers or signs in using the local account store.'],
-			['hashPassword(password, salt)', 'Derives a PBKDF2-SHA256 password hash with 120,000 iterations.'],
-			['saveProfile()', 'Validates and updates the local profile name and email.'],
+			['saveProfile()', 'Stores a device-local display-name preference for the signed-in user.'],
 		],
 	},
 ];
@@ -136,7 +136,7 @@ const structuredData = {
 				<span class="font-bold tracking-tight text-white">FrameSlice <span class="font-normal text-muted">/ Docs</span></span>
 			</a>
 			<div class="flex items-center gap-5">
-				<a class="text-sm font-semibold text-muted transition hover:text-white" href="https://spritesslicer.vercel.app/">Open the app</a>
+				<a class="text-sm font-semibold text-muted transition hover:text-white" href={dashboardUrl}>Open the app</a>
 				<a class="text-sm font-semibold text-muted transition hover:text-white" href="/">Back to home <span aria-hidden="true">↗</span></a>
 			</div>
 		</header>
@@ -182,7 +182,7 @@ bun run dev
 bun run build</code></pre>
 					<p class="mt-4 leading-7 text-muted">
 						FrameSlice routes: <code>/login</code>, <code>/register</code>, and
-						<code>/studio/:workspace</code>. Studio routes require a local session.
+						<code>/studio/:workspace</code>. Studio routes require a Vercel-verified dashboard token.
 					</p>
 				</section>
 
@@ -246,19 +246,20 @@ bun run build</code></pre>
 				<section id="account-storage" class="scroll-mt-8 border-t border-line pt-10">
 					<h2 class="text-2xl font-semibold tracking-tight text-white">Accounts & local storage</h2>
 					<p class="mt-3 leading-7 text-muted">
-						Accounts and sessions are stored in browser/WebView local storage, not in a cloud account
-						service. Registration uses a display name, email, and password of at least 8 characters.
-						Passwords are PBKDF2-SHA256 derived locally with a random salt and 120,000 iterations.
+						Better Auth on the Vercel site manages account credentials and its server-side session.
+						After sign-in, a short-lived, single-use ticket is exchanged for an eight-hour dashboard
+						token. The static dashboard keeps that token in session storage and asks Vercel to verify it.
 					</p>
 					<ul class="mt-5 space-y-3 pl-5 leading-7 text-muted marker:text-mint">
-						<li><code>frameslice.accounts</code> stores local account records.</li>
-						<li><code>frameslice.session</code> stores the active local session.</li>
+						<li><code>frameslice.dashboard-token</code> in session storage holds the dashboard token until the tab closes or it expires.</li>
+						<li>Display-name preferences are stored in local browser storage.</li>
 						<li>Sprite drafts and project/editor state use local browser storage where supported.</li>
 						<li>Image processing and exports happen on-device.</li>
 					</ul>
 					<p class="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.05] p-4 text-sm leading-6 text-muted">
-						This local sign-in is a convenience for the app, not a security boundary for protecting
-						sensitive accounts from another person using the same device profile.
+						The dashboard token is browser-held rather than an HttpOnly cookie because the Netlify
+						deployment is static and uses a separate domain. Keep it short-lived and do not treat local
+						project storage as cloud backup.
 					</p>
 				</section>
 

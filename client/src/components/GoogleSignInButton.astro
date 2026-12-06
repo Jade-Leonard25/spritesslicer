@@ -28,9 +28,12 @@
 		}
 
 		try {
+			const state = new URLSearchParams(window.location.search).get('state') || crypto.randomUUID();
+			const callbackURL = new URL('/dashboard/continue/', window.location.origin);
+			callbackURL.searchParams.set('state', state);
 			const { error } = await signIn.social({
 				provider: 'google',
-				callbackURL: '/',
+				callbackURL: callbackURL.toString(),
 			});
 			if (error) {
 				throw new Error(error.message || 'Google sign-in could not be started.');

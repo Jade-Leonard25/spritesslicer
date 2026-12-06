@@ -1,0 +1,33 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout
+	title="Completing sign in | FrameSlice"
+	description="Finishing sign-in to your FrameSlice dashboard."
+	noindex={true}
+>
+	<main class="grid min-h-screen place-items-center px-6 text-center">
+		<div>
+			<p class="text-sm text-muted">Completing sign in…</p>
+			<p hidden data-auth-error role="alert" class="mt-4 max-w-md text-sm text-coral"></p>
+			<a hidden data-auth-retry href="/login/" class="mt-5 inline-block text-sm font-semibold text-white underline">Return to sign in</a>
+		</div>
+	</main>
+</Layout>
+
+<script>
+	import { completeDashboardSignIn } from '../../lib/dashboard-redirect';
+
+	const errorMessage = document.querySelector<HTMLElement>('[data-auth-error]');
+	const retryLink = document.querySelector<HTMLAnchorElement>('[data-auth-retry]');
+	const state = new URLSearchParams(window.location.search).get('state');
+
+	completeDashboardSignIn(state).catch((error) => {
+		if (errorMessage) {
+			errorMessage.textContent = error instanceof Error ? error.message : 'Could not complete sign-in.';
+			errorMessage.hidden = false;
+		}
+		if (retryLink) retryLink.hidden = false;
+	});
+</script>

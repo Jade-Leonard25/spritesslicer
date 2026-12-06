@@ -6,7 +6,9 @@ interface Props {
 }
 
 const { tool } = Astro.props;
-const appUrl = `https://spritesslicer.vercel.app/#/studio/${tool.workspace}`;
+const dashboardUrl =
+	(import.meta.env.PUBLIC_DASHBOARD_URL ?? 'https://dashboard-spriteslicer.netlify.app').replace(/\/+$/, '');
+const appUrl = `${dashboardUrl}/#/studio/${tool.workspace}`;
 ---
 
 <main>

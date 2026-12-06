@@ -1,7 +1,6 @@
 <script setup>
 import { defineAsyncComponent } from "vue";
 import "./app.css";
-import AuthScreen from "./components/auth/AuthScreen.vue";
 import Button from "./components/ui/Button.vue";
 import Dialog from "./components/ui/Dialog.vue";
 import Input from "./components/ui/Input.vue";
@@ -28,12 +27,6 @@ const {
   addMapTilesetFromLibrary,
   animationSlices,
   animationSourceImage,
-  authEmail,
-  authError,
-  authMode,
-  authName,
-  authPassword,
-  authenticate,
   backgroundSettingsWidth,
   bgAlphaCutoff,
   bgCanvas,
@@ -155,7 +148,6 @@ const {
   switchWorkspace,
   toast,
   toggleAnimationSlice,
-  toggleAuthMode,
   toggleMapLayerVisibility,
   toggleMenu,
   toggleSidebar,
@@ -172,17 +164,7 @@ const {
 </script>
 
 <template>
-  <AuthScreen
-    v-if="!user"
-    v-model:name="authName"
-    v-model:email="authEmail"
-    v-model:password="authPassword"
-    :mode="authMode"
-    :error="authError"
-    @submit="authenticate"
-    @toggle-mode="toggleAuthMode"
-  />
-
+  <div v-if="!user" class="session-loading">Verifying dashboard session…</div>
   <div v-else class="app-shell" @click.self="closeMenu">
     <input ref="imagePicker" class="hidden-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" />
     <input ref="projectPicker" class="hidden-input" type="file" accept=".slc,application/json" />
@@ -520,13 +502,13 @@ const {
       @close="closeSettingsDialog"
     >
         <header class="map-view-dialog-header">
-          <div><strong>Account settings</strong><small>Manage your local account.</small></div>
+          <div><strong>Account settings</strong><small>Manage your sign-in profile.</small></div>
           <Button variant="ghost" size="icon" aria-label="Close dialog" @click="closeSettingsDialog">×</Button>
         </header>
         <div class="account-settings-details">
           <div><span>Display name</span><strong>{{ user?.name }}</strong></div>
           <div><span>Email address</span><strong>{{ user?.email }}</strong></div>
-          <p class="muted">Your profile and projects are stored on this device.</p>
+          <p class="muted">Your projects and display-name preference are stored on this device. Sign-in is managed by FrameSlice.</p>
         </div>
         <footer class="map-view-dialog-footer">
           <Button variant="outline" @click="openProfileEditor">Change profile</Button>
@@ -543,14 +525,14 @@ const {
     >
       <form class="account-profile-form" @submit.prevent="saveProfile">
         <header class="map-view-dialog-header">
-          <div><strong>Change profile</strong><small>Update your local account details.</small></div>
+          <div><strong>Change profile</strong><small>Update the display name on this device.</small></div>
           <Button variant="ghost" size="icon" type="button" aria-label="Close dialog" @click="closeProfileEditor">×</Button>
         </header>
         <label class="field-label">Display name
           <Input v-model="profileName" autocomplete="name" required />
         </label>
         <label class="field-label">Email address
-          <Input v-model="profileEmail" type="email" autocomplete="email" required />
+          <Input v-model="profileEmail" type="email" autocomplete="email" readonly />
         </label>
         <p v-if="profileError" class="error-text">{{ profileError }}</p>
         <footer class="map-view-dialog-footer account-dialog-actions">

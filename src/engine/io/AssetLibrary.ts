@@ -153,10 +153,12 @@ async function updateMetadataIndex(projectId: string): Promise<void> {
 
 export function getDefaultProjectId(): string {
   try {
-    const session = JSON.parse(localStorage.getItem("frameslice.session") || "null");
-    if (typeof session?.email === "string" && session.email.trim()) {
+    const email =
+      localStorage.getItem("frameslice.dashboard.email") ??
+      JSON.parse(localStorage.getItem("frameslice.session") || "null")?.email;
+    if (typeof email === "string" && email.trim()) {
       let hash = 2166136261;
-      for (const character of session.email.trim().toLowerCase()) {
+      for (const character of email.trim().toLowerCase()) {
         hash ^= character.charCodeAt(0);
         hash = Math.imul(hash, 16777619);
       }

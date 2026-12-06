@@ -1,6 +1,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAccount } from "./useAccount.js";
+import { getDashboardSession } from "../lib/dashboardSession.js";
 import { useStudioFiles } from "./useStudioFiles.js";
 import { useStudioCanvas } from "./useStudioCanvas.js";
 import { useStudioShell } from "./useStudioShell.js";
@@ -32,24 +33,9 @@ const workspaces = [
   { id: "background", label: "Background remover", icon: "BG" },
   { id: "game-engine", label: "2D Game Engine", icon: "2D" },
 ];
-function readSession() {
-  try {
-    const session = JSON.parse(localStorage.getItem("frameslice.session") || "null");
-    return typeof session?.email === "string" && typeof session?.name === "string" ? session : null;
-  } catch {
-    localStorage.removeItem("frameslice.session");
-    return null;
-  }
-}
-
 const route = useRoute();
 const router = useRouter();
-const user = ref(readSession());
-const authMode = computed(() => route.name === "register" ? "register" : "login");
-const authName = ref("");
-const authEmail = ref("");
-const authPassword = ref("");
-const authError = ref("");
+const user = ref(null);
 const profileDialogOpen = ref(false);
 const settingsDialogOpen = ref(false);
 const profileName = ref("");
@@ -218,20 +204,13 @@ const {
 });
 
 const {
-  authenticate,
   signOut,
   openProfileEditor,
   closeProfileEditor,
   closeSettingsDialog,
   saveProfile,
   showAppSettings,
-  toggleAuthMode,
 } = useAccount({
-  authMode,
-  authName,
-  authEmail,
-  authPassword,
-  authError,
   profileName,
   profileEmail,
   profileError,
@@ -1857,14 +1836,31 @@ watch(
 
 let unsubscribeAssetLibrary = null;
 onMounted(() => {
+  void getDashboardSession()
+    .then((session) => {
+      if (!session) return;
+      let displayName = session.name;
+      try {
+        const profiles = JSON.parse(localStorage.getItem("frameslice.profiles") || "{}");
+        if (typeof profiles[session.id]?.name === "string") displayName = profiles[session.id].name;
+      } catch {
+        localStorage.removeItem("frameslice.profiles");
+        notify("Couldn't read local profile preferences; using the account display name.");
+      }
+      user.value = {
+        ...session,
+        name: displayName,
+      };
+      void refreshProjectAssets();
+      unsubscribeAssetLibrary = subscribeToAssetChanges(() => {
+        void refreshProjectAssets();
+      });
+    })
+    .catch((error) => notify(`Couldn't verify dashboard session: ${error.message}`));
   window.addEventListener("keydown", handleMapEscape);
   window.addEventListener("keydown", handleEditorUndo);
   window.addEventListener("contextmenu", disableNativeContextMenu, true);
   loadSpriteDraft();
-  void refreshProjectAssets();
-  unsubscribeAssetLibrary = subscribeToAssetChanges(() => {
-    void refreshProjectAssets();
-  });
   nextTick(renderActiveWorkspace);
 });
 
@@ -1884,12 +1880,6 @@ onUnmounted(() => {
     addMapTilesetFromLibrary,
     animationSlices,
     animationSourceImage,
-    authEmail,
-    authError,
-    authMode,
-    authName,
-    authPassword,
-    authenticate,
     backgroundSettingsWidth,
     bgAlphaCutoff,
     bgCanvas,
@@ -2012,7 +2002,6 @@ onUnmounted(() => {
     switchWorkspace,
     toast,
     toggleAnimationSlice,
-    toggleAuthMode,
     toggleMapLayerVisibility,
     toggleMenu,
     toggleSidebar,
