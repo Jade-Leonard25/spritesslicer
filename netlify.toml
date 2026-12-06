@@ -3,7 +3,7 @@
   publish = "dist"
 
 [build.environment]
-  VITE_AUTH_URL = "https://spritesslicer.vercel.app"
+  VITE_AUTH_URL = "https://spritesslicer-imer.vercel.app"
 
 [[redirects]]
   from = "/*"
