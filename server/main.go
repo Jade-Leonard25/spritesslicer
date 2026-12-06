@@ -216,7 +216,8 @@ func corsMiddleware(allowedOrigins map[string]struct{}, next http.Handler) http.
 		if origin != "" {
 			normalized, err := normalizeOrigin(origin)
 			_, allowed := allowedOrigins[normalized]
-			isOAuthCallback := r.Method == http.MethodGet && r.URL.Path == "/api/auth/google/callback"
+			isOAuthCallback := r.Method == http.MethodGet &&
+				(r.URL.Path == "/api/auth/google/callback" || r.URL.Path == "/api/auth/github/callback")
 			if (err != nil || !allowed) && !isOAuthCallback {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": "origin is not allowed"})
 				return

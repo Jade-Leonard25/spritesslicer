@@ -5,12 +5,13 @@ import Button from "../components/ui/Button.vue";
 import {
   beginDashboardSignIn,
   getDashboardAccessToken,
+  getDashboardApiUrl,
   getDashboardSession,
 } from "../lib/dashboardSession.js";
 
 const router = useRouter();
 const route = useRoute();
-const apiUrl = (import.meta.env.VITE_API_URL || "https://spritesslicer.onrender.com").replace(/\/+$/, "");
+const apiUrl = getDashboardApiUrl();
 const user = ref(null);
 const validProblemTypes = new Set(["bug", "crash", "account", "question", "idea", "other"]);
 const requestedProblemType = route.query.type;

@@ -6,20 +6,25 @@ import (
 	"testing"
 )
 
-func TestCORSAllowsGoogleOAuthCallbackNavigation(t *testing.T) {
-	handler := corsMiddleware(
-		map[string]struct{}{"https://dashboard.example": {}},
-		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.WriteHeader(http.StatusNoContent)
-		}),
-	)
-	request := httptest.NewRequest(http.MethodGet, "/api/auth/google/callback?code=example", nil)
-	request.Header.Set("Origin", "https://accounts.google.com")
-	response := httptest.NewRecorder()
+func TestCORSAllowsOAuthCallbackNavigation(t *testing.T) {
+	for _, path := range []string{
+		"/api/auth/google/callback?code=example",
+		"/api/auth/github/callback?code=example",
+	} {
+		handler := corsMiddleware(
+			map[string]struct{}{"https://dashboard.example": {}},
+			http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusNoContent)
+			}),
+		)
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		request.Header.Set("Origin", "https://accounts.example")
+		response := httptest.NewRecorder()
 
-	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusNoContent {
-		t.Fatalf("callback status = %d, want %d", response.Code, http.StatusNoContent)
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusNoContent {
+			t.Errorf("%s callback status = %d, want %d", path, response.Code, http.StatusNoContent)
+		}
 	}
 }
 

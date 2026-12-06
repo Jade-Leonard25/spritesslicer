@@ -6,11 +6,12 @@ import {
   beginDashboardSignIn,
   clearDashboardSession,
   getDashboardAccessToken,
+  getDashboardApiUrl,
   getDashboardSession,
 } from "../lib/dashboardSession.js";
 
 const route = useRoute();
-const apiUrl = (import.meta.env.VITE_API_URL || "https://spritesslicer.onrender.com").replace(/\/+$/, "");
+const apiUrl = getDashboardApiUrl();
 const user = ref(null);
 const posts = ref([]);
 const replies = ref([]);

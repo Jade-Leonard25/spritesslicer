@@ -1,7 +1,11 @@
-const apiUrl = (
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV ? "http://localhost:8080" : "https://spritesslicer.onrender.com")
-).replace(/\/+$/, "");
+export function getDashboardApiUrl() {
+  return (
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV ? "http://localhost:8080" : "https://spritesslicer.onrender.com")
+  ).replace(/\/+$/, "");
+}
+
+const apiUrl = getDashboardApiUrl();
 const tokenKey = "frameslice.dashboard-token";
 const stateKey = "frameslice.dashboard-auth-state";
 const returnToKey = "frameslice.dashboard-return-to";
