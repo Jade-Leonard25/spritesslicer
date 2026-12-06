@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "cf:typegen": "wrangler types",
-    "db:create": "wrangler d1 create frameslice-process",
+    "db:create": "wrangler d1 create spriteslicer",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply frameslice-process --local",
-    "db:migrate:remote": "wrangler d1 migrations apply frameslice-process --remote"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
   },
   "devDependencies": {
     "@types/bun": "latest"

@@ -12,7 +12,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "frameslice-process",
+      "database_id":"2009cdd0-1193-4446-b833-6dea8dbca72c",
+      "database_name": "spriteslicer",
       "migrations_dir": "drizzle"
     }
   ]
