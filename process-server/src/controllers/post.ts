@@ -1,0 +1,158 @@
+import { and, desc, eq, sql } from "drizzle-orm";
+import { Hono, type Context } from "hono";
+import { getDatabase } from "../db/client";
+import { communityLikes, communityNotifications, communityPosts, communityReplies } from "../db/schema";
+import { optionalSession, requireSession } from "../lib/auth";
+import { isValidUUID, makeNotification, readJsonObject } from "../lib/request";
+
+const post = new Hono<ApiEnv>();
+const problemTypes = new Set(["bug", "crash", "account", "question", "idea", "other"]);
+const maxMessageLength = 2000;
+const maxPosts = 50;
+
+post.get("/api/community/posts", optionalSession, async (c) => {
+  const db = getDatabase(c.env.DB);
+  const user = c.get("user");
+  const posts = await db
+    .select({
+      id: communityPosts.id,
+      username: communityPosts.username,
+      problem_type: communityPosts.problemType,
+      complaint: communityPosts.complaint,
+      created_at: communityPosts.createdAt,
+      likes: sql<number>`(SELECT COUNT(*) FROM community_like WHERE post_id = ${communityPosts.id})`,
+      replies: sql<number>`(SELECT COUNT(*) FROM community_reply WHERE post_id = ${communityPosts.id})`,
+      liked_by_me: user
+        ? sql<number>`EXISTS(SELECT 1 FROM community_like WHERE post_id = ${communityPosts.id} AND user_id = ${user.id})`
+        : sql<number>`0`,
+    })
+    .from(communityPosts)
+    .orderBy(desc(communityPosts.createdAt))
+    .limit(maxPosts);
+
+  return c.json({
+    posts: posts.map((item) => ({ ...item, liked_by_me: Boolean(item.liked_by_me) })),
+  });
+});
+
+post.get("/api/community/posts/:id", optionalSession, async (c) => {
+  const postId = c.req.param("id");
+  if (!isValidUUID(postId)) return c.json({ error: "invalid community post ID" }, 400);
+
+  const db = getDatabase(c.env.DB);
+  const user = c.get("user");
+  const [item] = await db
+    .select({
+      id: communityPosts.id,
+      username: communityPosts.username,
+      problem_type: communityPosts.problemType,
+      complaint: communityPosts.complaint,
+      created_at: communityPosts.createdAt,
+      likes: sql<number>`(SELECT COUNT(*) FROM community_like WHERE post_id = ${communityPosts.id})`,
+      replies: sql<number>`(SELECT COUNT(*) FROM community_reply WHERE post_id = ${communityPosts.id})`,
+      liked_by_me: user
+        ? sql<number>`EXISTS(SELECT 1 FROM community_like WHERE post_id = ${communityPosts.id} AND user_id = ${user.id})`
+        : sql<number>`0`,
+    })
+    .from(communityPosts)
+    .where(eq(communityPosts.id, postId))
+    .limit(1);
+
+  if (!item) return c.json({ error: "community post not found" }, 404);
+  return c.json({ post: { ...item, liked_by_me: Boolean(item.liked_by_me) } });
+});
+
+post.post("/feedback", requireSession, async (c) => createPost(c));
+post.post("/api/feedback", requireSession, async (c) => createPost(c));
+
+async function createPost(c: Context<ApiEnv>) {
+  const body = await readJsonObject(c);
+  const problemType = typeof body?.problem_type === "string" ? body.problem_type.trim().toLowerCase() : "";
+  const complaint = typeof body?.complaint === "string" ? body.complaint.trim() : "";
+  const length = Array.from(complaint).length;
+  if (!problemTypes.has(problemType) || length < 1 || length > maxMessageLength) {
+    return c.json(
+      { error: "choose a problem type and enter a message of up to 2000 characters" },
+      400,
+    );
+  }
+
+  const user = c.get("user");
+  if (!user) return c.json({ error: "authentication required" }, 401);
+  const id = crypto.randomUUID();
+  await getDatabase(c.env.DB).insert(communityPosts).values({
+    id,
+    userId: user.id,
+    username: user.name,
+    email: user.email,
+    problemType,
+    complaint,
+    createdAt: new Date().toISOString(),
+  });
+  return c.json({ id, message: "feedback submitted" }, 201);
+}
+
+post.post("/api/community/posts/:id/likes", requireSession, async (c) => {
+  const postId = c.req.param("id");
+  if (!isValidUUID(postId)) return c.json({ error: "invalid community post ID" }, 400);
+
+  const db = getDatabase(c.env.DB);
+  const [communityPost] = await db
+    .select({
+      id: communityPosts.id,
+      userId: communityPosts.userId,
+    })
+    .from(communityPosts)
+    .where(eq(communityPosts.id, postId))
+    .limit(1);
+  if (!communityPost) return c.json({ error: "community post not found" }, 404);
+
+  const user = c.get("user");
+  if (!user) return c.json({ error: "authentication required" }, 401);
+  const existing = await db
+    .select({ id: communityLikes.id })
+    .from(communityLikes)
+    .where(and(eq(communityLikes.postId, postId), eq(communityLikes.userId, user.id)))
+    .limit(1);
+
+  let liked = false;
+  if (existing.length) {
+    await db
+      .delete(communityLikes)
+      .where(and(eq(communityLikes.postId, postId), eq(communityLikes.userId, user.id)));
+  } else {
+    const createdAt = new Date().toISOString();
+    const inserted = await db
+      .insert(communityLikes)
+      .values({ id: crypto.randomUUID(), postId, userId: user.id, createdAt })
+      .onConflictDoNothing()
+      .returning({ id: communityLikes.id });
+    liked = inserted.length > 0;
+    if (inserted.length) {
+      const notification = makeNotification(
+        communityPost.userId,
+        user.id,
+        user.name,
+        postId,
+        "like",
+        createdAt,
+      );
+      if (notification) await db.insert(communityNotifications).values(notification);
+    } else {
+      const currentLike = await db
+        .select({ id: communityLikes.id })
+        .from(communityLikes)
+        .where(and(eq(communityLikes.postId, postId), eq(communityLikes.userId, user.id)))
+        .limit(1);
+      liked = currentLike.length > 0;
+    }
+  }
+
+  const [likeCount] = await db
+    .select({ value: sql<number>`COUNT(*)` })
+    .from(communityLikes)
+    .where(eq(communityLikes.postId, postId));
+  return c.json({ liked, likes: likeCount?.value ?? 0 });
+});
+
+export default post;

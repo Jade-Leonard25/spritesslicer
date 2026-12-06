@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "frameslice-process-server",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "CORS_ALLOWED_ORIGINS": "http://localhost:1420,http://127.0.0.1:1420"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "frameslice-process",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}
