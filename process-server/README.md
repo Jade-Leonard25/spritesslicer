@@ -1,24 +1,24 @@
-# FrameSlice Process API
+# FrameSlice API
 
-Hono API for Cloudflare Workers with D1 and Drizzle. It handles community posts,
-comments, nested replies, likes, feedback reports, and notifications. The Go
-API remains responsible for authentication and signs the bearer tokens this
-Worker verifies.
+Hono on Cloudflare Workers handles Better Auth authentication and community
+posts, comments, nested replies, likes, feedback reports, and notifications.
+Drizzle uses D1 for auth and community data. Existing Neon data is left
+untouched; users from the former Go auth service must create new accounts.
 
 ## Local development
 
 ```bash
 bun install
 cp .dev.vars.example .dev.vars
-# Set SESSION_SIGNING_KEY in .dev.vars to the same value as server/.env.
+# Replace BETTER_AUTH_SECRET with a random value of at least 32 characters.
 bun run cf:typegen
 bun run db:migrate:local
 bun run dev
 ```
 
-Run the Go auth API from `../server` and the Vue app from the repository root as
-well. The process API runs at `http://localhost:8787`. Check `/healthz` for the
-Worker and `/api/health/db` for the D1 binding.
+Run the Vue app from the repository root as well. The API runs at
+`http://localhost:8787`. Check `/healthz` for the Worker and `/api/health/db`
+for the D1 binding.
 
 ## Create and bind a remote D1 database
 
@@ -28,19 +28,34 @@ bun run db:create
 
 If Wrangler does not update `wrangler.jsonc` automatically, add the returned
 database ID to the `DB` entry as `database_id`. Configure
-`SESSION_SIGNING_KEY` as a Cloudflare secret with the same value used by the Go
-auth API, and set `CORS_ALLOWED_ORIGINS` to the deployed frontend origin. Then
-apply migrations and deploy:
+`BETTER_AUTH_SECRET` as a Cloudflare secret. Add `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET` as
+Worker secrets to enable social sign-in. Set `CORS_ALLOWED_ORIGINS` to the
+frontend origin and `BETTER_AUTH_URL` to the Worker URL. Then apply migrations
+and deploy:
 
 ```bash
-bunx wrangler secret put SESSION_SIGNING_KEY
+bunx wrangler secret put BETTER_AUTH_SECRET
+bunx wrangler secret put GOOGLE_CLIENT_ID
+bunx wrangler secret put GOOGLE_CLIENT_SECRET
+bunx wrangler secret put GITHUB_CLIENT_ID
+bunx wrangler secret put GITHUB_CLIENT_SECRET
 bun run db:migrate:remote
 bun run deploy
 ```
 
+Configure the Google and GitHub OAuth callback URLs as
+`https://spritesslicer.automation-payroll.workers.dev/api/auth/callback/google`
+and
+`https://spritesslicer.automation-payroll.workers.dev/api/auth/callback/github`.
+After OAuth, the Worker redirects through `/api/auth/social-handoff` and the
+dashboard exchanges the one-time code at
+`/api/auth/social-handoff/exchange`. Add the dashboard origin to
+`CORS_ALLOWED_ORIGINS` so it is trusted by Better Auth and allowed by CORS.
+The existing Neon database remains untouched, but legacy Go accounts and
+sessions are not migrated.
+
 Set `VITE_PROCESS_API_URL` in the frontend deployment to this Worker URL.
-Existing community data in Neon is not copied automatically; export/import it
-before switching production traffic if you need to preserve it.
 
 ## GitHub Actions deployment
 
@@ -52,11 +67,11 @@ under **Settings → Secrets and variables → Actions**:
 - Secret `CLOUDFLARE_API_TOKEN` with Workers Scripts Edit and D1 Edit access.
 - Variable `CLOUDFLARE_ACCOUNT_ID` with your Cloudflare account ID.
 
-Set the Worker secret `SESSION_SIGNING_KEY` separately in Cloudflare; it must
-match the Go auth server key and is not stored in GitHub or this workflow. If
-Cloudflare Git builds are also enabled for this Worker, disable their automatic
-deploy to avoid duplicate deployments. The allowed frontend origin is configured
-as `CORS_ALLOWED_ORIGINS` in `wrangler.jsonc`.
+Set `BETTER_AUTH_SECRET` and OAuth provider credentials as Worker secrets in
+Cloudflare; they are not stored in GitHub or this workflow. If Cloudflare Git
+builds are also enabled for this Worker, disable their automatic deploy to
+avoid duplicates. `BETTER_AUTH_URL` and `CORS_ALLOWED_ORIGINS` are configured
+in `wrangler.jsonc`.
 
 ## Daily community metrics
 

@@ -1,109 +1,89 @@
-import type { MiddlewareHandler } from "hono";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { bearer } from "better-auth/plugins";
+import type { Context, MiddlewareHandler } from "hono";
+import * as authSchema from "../db/auth-schema";
+import { getDatabase } from "../db/client";
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-
-function decodeBase64Url(value: string): Uint8Array | null {
-  if (!/^[A-Za-z0-9_-]+$/.test(value)) return null;
-  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
-  try {
-    const binary = atob(padded);
-    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  } catch {
-    return null;
+export function createAuth(env: ApiEnv["Bindings"]) {
+  if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) {
+    throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters");
   }
+  if (!env.BETTER_AUTH_URL) throw new Error("BETTER_AUTH_URL is required");
+
+  const socialProviders: NonNullable<BetterAuthOptions["socialProviders"]> = {};
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
+    socialProviders.google = {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+    };
+  }
+  if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
+    socialProviders.github = {
+      clientId: env.GITHUB_CLIENT_ID,
+      clientSecret: env.GITHUB_CLIENT_SECRET,
+    };
+  }
+
+  const secure = env.BETTER_AUTH_URL.startsWith("https://");
+  return betterAuth({
+    appName: "FrameSlice",
+    baseURL: env.BETTER_AUTH_URL,
+    secret: env.BETTER_AUTH_SECRET,
+    trustedOrigins: env.CORS_ALLOWED_ORIGINS.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    database: drizzleAdapter(getDatabase(env.DB), {
+      provider: "sqlite",
+      schema: authSchema,
+    }),
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+    },
+    socialProviders,
+    plugins: [bearer()],
+    advanced: {
+      ipAddress: {
+        ipAddressHeaders: ["cf-connecting-ip"],
+      },
+      useSecureCookies: secure,
+      defaultCookieAttributes: {
+        sameSite: secure ? "none" : "lax",
+        secure,
+        httpOnly: true,
+      },
+    },
+  });
 }
 
-export async function verifyDashboardSessionToken(
-  token: string,
-  signingKey: string,
-): Promise<SessionUser | null> {
-  if (!signingKey || encoder.encode(signingKey).length < 32 || token.length > 4096) return null;
-
-  const separator = token.indexOf(".");
-  if (separator <= 0 || separator === token.length - 1 || token.indexOf(".", separator + 1) !== -1) {
-    return null;
-  }
-
-  const encodedPayload = token.slice(0, separator);
-  const signature = decodeBase64Url(token.slice(separator + 1));
-  const payload = decodeBase64Url(encodedPayload);
-  if (!signature || !payload) return null;
-
-  try {
-    const key = await crypto.subtle.importKey(
-      "raw",
-      encoder.encode(signingKey),
-      { name: "HMAC", hash: "SHA-256" },
-      false,
-      ["verify"],
-    );
-    const signatureIsValid = await crypto.subtle.verify(
-      "HMAC",
-      key,
-      signature,
-      encoder.encode(encodedPayload),
-    );
-    if (!signatureIsValid) return null;
-
-    const session = JSON.parse(decoder.decode(payload)) as {
-      user?: Partial<SessionUser>;
-      expires_at?: number;
-    };
-    const user = session.user;
-    if (
-      typeof session.expires_at !== "number" ||
-      session.expires_at <= Math.floor(Date.now() / 1000) ||
-      typeof user?.id !== "string" ||
-      user.id.length === 0 ||
-      typeof user.email !== "string" ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user.email) ||
-      typeof user.name !== "string" ||
-      !user.name.trim()
-    ) {
-      return null;
-    }
-
-    return { id: user.id, email: user.email, name: user.name };
-  } catch {
-    return null;
-  }
+async function setSessionUser(c: Context<ApiEnv>) {
+  const session = await createAuth(c.env).api.getSession({
+    headers: c.req.raw.headers,
+  });
+  const user = session?.user;
+  c.set(
+    "user",
+    user ? { id: user.id, email: user.email, name: user.name } : null,
+  );
+  return user;
 }
 
 export const optionalSession: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const authorization = c.req.header("Authorization");
-  if (!authorization) {
+  const cookie = c.req.header("Cookie");
+  if (authorization || cookie) {
+    const user = await setSessionUser(c);
+    if (!user) return c.json({ error: "invalid or expired session" }, 401);
+  } else {
     c.set("user", null);
-    return next();
   }
-
-  const parts = authorization.trim().split(/\s+/);
-  const token = parts[1];
-  if (parts.length !== 2 || parts[0]?.toLowerCase() !== "bearer" || !token) {
-    return c.json({ error: "invalid or expired bearer token" }, 401);
-  }
-
-  const user = await verifyDashboardSessionToken(token, c.env.SESSION_SIGNING_KEY);
-  if (!user) return c.json({ error: "invalid or expired bearer token" }, 401);
-
-  c.set("user", user);
   await next();
 };
 
 export const requireSession: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const authorization = c.req.header("Authorization");
-  if (!authorization) return c.json({ error: "valid bearer token required" }, 401);
-
-  const parts = authorization.trim().split(/\s+/);
-  const token = parts[1];
-  if (parts.length !== 2 || parts[0]?.toLowerCase() !== "bearer" || !token) {
-    return c.json({ error: "invalid or expired bearer token" }, 401);
-  }
-
-  const user = await verifyDashboardSessionToken(token, c.env.SESSION_SIGNING_KEY);
-  if (!user) return c.json({ error: "invalid or expired bearer token" }, 401);
-
-  c.set("user", user);
+  const user = await setSessionUser(c);
+  if (!user) return c.json({ error: "authentication required" }, 401);
   await next();
 };

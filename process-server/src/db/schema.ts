@@ -7,6 +7,18 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { session as authSession } from "./auth-schema";
+
+export * from "./auth-schema";
+
+export const socialAuthHandoffs = sqliteTable("social_auth_handoff", {
+  tokenHash: text("token_hash").primaryKey(),
+  sessionId: text("session_id")
+    .notNull()
+    .references(() => authSession.id, { onDelete: "cascade" }),
+  expiresAt: integer("expires_at").notNull(),
+  createdAt: integer("created_at").notNull().default(sql`(unixepoch() * 1000)`),
+});
 
 export const communityMetricsDaily = sqliteTable(
   "community_metrics_daily",
