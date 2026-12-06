@@ -42,6 +42,22 @@ Set `VITE_PROCESS_API_URL` in the frontend deployment to this Worker URL.
 Existing community data in Neon is not copied automatically; export/import it
 before switching production traffic if you need to preserve it.
 
+## GitHub Actions deployment
+
+`.github/workflows/deploy-process-server.yml` runs type-checks and tests on pull
+requests to `main`. Every push to `main` then applies pending remote D1
+migrations and deploys the Worker with Wrangler. Add these repository settings
+under **Settings → Secrets and variables → Actions**:
+
+- Secret `CLOUDFLARE_API_TOKEN` with Workers Scripts Edit and D1 Edit access.
+- Variable `CLOUDFLARE_ACCOUNT_ID` with your Cloudflare account ID.
+
+Set the Worker secret `SESSION_SIGNING_KEY` separately in Cloudflare; it must
+match the Go auth server key and is not stored in GitHub or this workflow. If
+Cloudflare Git builds are also enabled for this Worker, disable their automatic
+deploy to avoid duplicate deployments. The allowed frontend origin is configured
+as `CORS_ALLOWED_ORIGINS` in `wrangler.jsonc`.
+
 ## Daily community metrics
 
 The `community_metrics_daily` table stores UTC daily totals for `posts`,

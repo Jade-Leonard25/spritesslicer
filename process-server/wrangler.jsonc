@@ -7,7 +7,7 @@
     "enabled": true
   },
   "vars": {
-    "CORS_ALLOWED_ORIGINS": "http://localhost:1420,http://127.0.0.1:1420"
+    "CORS_ALLOWED_ORIGINS": "https://dashboard-spriteslicer.onrender.com,http://localhost:1420,http://127.0.0.1:1420"
   },
   "d1_databases": [
     {
