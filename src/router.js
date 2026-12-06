@@ -31,6 +31,13 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
+  if (
+    import.meta.env.DEV &&
+    ["login", "register", "auth-callback", "auth-error"].includes(to.name)
+  ) {
+    return { name: "studio", params: { workspace: "slicer" }, replace: true };
+  }
+
   if (to.name === "login" || to.name === "register") {
     beginDashboardSignIn(to.name === "register" ? "signup" : "login");
     return false;

@@ -2,6 +2,11 @@ const authUrl = import.meta.env.VITE_AUTH_URL?.replace(/\/+$/, "");
 const tokenKey = "frameslice.dashboard-token";
 const stateKey = "frameslice.dashboard-auth-state";
 const cacheDuration = 30_000;
+const developmentUser = {
+  id: "development",
+  email: "developer@localhost",
+  name: "Development User",
+};
 
 function getAuthUrl() {
   if (!authUrl) {
@@ -24,6 +29,7 @@ export function clearDashboardSession() {
 }
 
 export async function getDashboardSession(force = false) {
+  if (import.meta.env.DEV) return developmentUser;
   if (!force && cachedAt && Date.now() - cachedAt < cacheDuration) return cachedUser;
   if (sessionRequest) return sessionRequest;
 

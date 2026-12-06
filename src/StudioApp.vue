@@ -217,7 +217,7 @@ const {
         </div>
         <div class="slicer-toolbar">
           <div class="toolbar-group">
-            <Button class="btn" @click="chooseImage">Open image</Button>
+            <Button class="btn" @click="chooseImage()">Open image</Button>
             <AssetLibraryPicker :assets="imageAssets" @select="chooseImageFromLibrary" />
           </div>
           <div class="toolbar-group">
@@ -257,7 +257,7 @@ const {
               <span class="empty-icon">Sheet</span>
               <h2>Slice a sprite sheet</h2>
               <p>Open a sheet, add rows or columns, then drag guides to adjust the slices.</p>
-              <Button class="btn primary" @click="chooseImage">Choose sprite sheet</Button>
+              <Button class="btn primary" @click="chooseImage()">Choose sprite sheet</Button>
             </div>
             <div v-else class="canvas-viewport">
               <div class="ruler-top"><span>0 px</span><span>{{ sourceImage.naturalWidth }} px</span></div>
@@ -464,7 +464,7 @@ const {
 
       <section v-else class="workspace bg-workspace">
         <div class="toolbar-wrap">
-          <Button class="btn" @click="chooseBackgroundImage">Choose image</Button>
+          <Button class="btn" @click="chooseBackgroundImage()">Choose image</Button>
           <AssetLibraryPicker :assets="imageAssets" label="Use shared image" @select="chooseBackgroundFromLibrary" />
           <Button class="btn primary" :disabled="!bgImage" @click="processBackground">Remove background</Button>
           <Button class="btn" :disabled="!bgProcessed" @click="exportBackground">Export PNG</Button>
@@ -475,7 +475,7 @@ const {
           <section class="canvas-frame bg-frame" @pointerdown="startCanvasPan" @pointermove="moveCanvasPan" @pointerup="endCanvasPan" @pointercancel="endCanvasPan">
             <div v-if="!bgImage" class="empty-state">
               <span class="empty-icon">BG</span><h2>Remove a flat background</h2><p>Sample edge-connected pixels and export a transparent PNG.</p>
-              <Button class="btn primary" @click="chooseBackgroundImage">Choose image</Button>
+              <Button class="btn primary" @click="chooseBackgroundImage()">Choose image</Button>
             </div>
             <div v-else class="canvas-viewport"><canvas ref="bgCanvas" class="bg-canvas" :style="{ transform: `scale(${bgZoom / 100})` }" title="Scroll to zoom" @wheel.prevent="zoomCanvas($event, 'background')"></canvas></div>
           </section>
