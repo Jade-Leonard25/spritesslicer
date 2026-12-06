@@ -18,6 +18,11 @@ const router = createRouter({
     { path: "/login", name: "login", component: FrameSliceView },
     { path: "/register", name: "register", component: FrameSliceView },
     {
+      path: "/game-engine",
+      name: "game-engine",
+      redirect: { name: "studio", params: { workspace: "game-engine" } },
+    },
+    {
       path: "/studio/:workspace",
       name: "studio",
       component: FrameSliceView,
@@ -33,7 +38,7 @@ router.beforeEach((to) => {
   if ((to.name === "login" || to.name === "register") && authenticated) {
     return { name: "studio", params: { workspace: "slicer" } };
   }
-  if (to.name === "studio" && !["slicer", "sprite", "animation", "map", "background"].includes(to.params.workspace)) {
+  if (to.name === "studio" && !["slicer", "sprite", "animation", "map", "background", "game-engine"].includes(to.params.workspace)) {
     return { name: "studio", params: { workspace: "slicer" } };
   }
   return true;

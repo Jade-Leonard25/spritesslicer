@@ -6,7 +6,11 @@ import { db } from '../db/db';
 
 const googleClientId = import.meta.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = import.meta.env.GOOGLE_CLIENT_SECRET;
-const baseURL = 'https://sprite-slicer-tools.netlify.app';
+const baseURL =
+  process.env.PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : 'http://localhost:4321');
 
 export const auth = betterAuth({
   appName: 'FrameSlice',
@@ -52,6 +56,6 @@ export const auth = betterAuth({
     'http://localhost:4321',
     'https://spritesslicer.vercel.app',
     'https://dashboard-spriteslicer.vercel.app',
-    'https://sprite-slicer-tools.netlify.app',
+    baseURL,
   ],
 });

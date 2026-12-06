@@ -1,4 +1,5 @@
 <script setup>
+import { defineAsyncComponent } from "vue";
 import "./app.css";
 import AuthScreen from "./components/auth/AuthScreen.vue";
 import Button from "./components/ui/Button.vue";
@@ -7,6 +8,7 @@ import Input from "./components/ui/Input.vue";
 import PanelResizeHandle from "./components/layout/PanelResizeHandle.vue";
 import WorkspaceSidebar from "./components/layout/WorkspaceSidebar.vue";
 import AppTopbar from "./components/layout/AppTopbar.vue";
+import AssetLibraryPicker from "./components/AssetLibraryPicker.vue";
 import BackgroundSettings from "./components/workspaces/background/BackgroundSettings.vue";
 import MapAtlasDock from "./components/workspaces/map/MapAtlasDock.vue";
 import MapSizePanel from "./components/workspaces/map/MapSizePanel.vue";
@@ -16,11 +18,14 @@ import SpriteAnimationWorkspace from "./components/workspaces/sprite/SpriteAnima
 import SpriteToolsPanel from "./components/workspaces/sprite/SpriteToolsPanel.vue";
 import { useStudio } from "./composables/useStudio.js";
 
+const GameEngineEditor = defineAsyncComponent(() => import("./gameEngine/Main.vue"));
+
 const {
   activeMapTiles,
   activeMenu,
   addMapLayer,
   addMapTileset,
+  addMapTilesetFromLibrary,
   animationSlices,
   animationSourceImage,
   authEmail,
@@ -40,7 +45,9 @@ const {
   bgZoom,
   changeSlicerPage,
   chooseBackgroundImage,
+  chooseBackgroundFromLibrary,
   chooseImage,
+  chooseImageFromLibrary,
   chooseMapView,
   closeMapContextMenu,
   closeMapViewDialog,
@@ -62,6 +69,8 @@ const {
   filledSpritePixels,
   guideCountLimit,
   imagePicker,
+  imageAssets,
+  importSpriteFromLibrary,
   mapBrushRegion,
   mapCanvas,
   mapContextMenu,
@@ -107,6 +116,7 @@ const {
   runMenuAction,
   saveAs,
   saveCurrent,
+  saveAnimationAsset,
   saveMap,
   saveProfile,
   saveSpriteDraft,
@@ -154,6 +164,7 @@ const {
   updateBackgroundSetting,
   user,
   workspace,
+  workspaceSidebarWidth,
   workspaceName,
   workspaces,
   zoomCanvas,
@@ -179,6 +190,7 @@ const {
 
     <WorkspaceSidebar
       :collapsed="sidebarCollapsed"
+      :style="{ '--workspace-sidebar-width': `${workspaceSidebarWidth}px` }"
       :workspaces="workspaces"
       :workspace="workspace"
       :user="user"
@@ -189,9 +201,20 @@ const {
       @settings="showAppSettings"
       @change-profile="openProfileEditor"
     />
+    <PanelResizeHandle
+      v-if="!sidebarCollapsed"
+      class="workspace-sidebar-resizer"
+      side="left"
+      label="workspace navigation"
+      :width="workspaceSidebarWidth"
+      :min="170"
+      :max="360"
+      @update:width="workspaceSidebarWidth = $event"
+    />
 
     <div class="main-shell">
       <AppTopbar
+        v-if="workspace !== 'game-engine'"
         :sidebar-collapsed="sidebarCollapsed"
         :active-menu="activeMenu"
         :workspace-name="workspaceName"
@@ -213,6 +236,7 @@ const {
         <div class="slicer-toolbar">
           <div class="toolbar-group">
             <Button class="btn" @click="chooseImage">Open image</Button>
+            <AssetLibraryPicker :assets="imageAssets" @select="chooseImageFromLibrary" />
           </div>
           <div class="toolbar-group">
             <Button class="btn" title="Add a column immediately" :disabled="project.columns >= guideCountLimit('vertical')" @click="setGuideCount('vertical', 1)">Add vertical</Button>
@@ -292,6 +316,7 @@ const {
           <Button class="btn" :disabled="!spriteUndo.length" @click="undoSprite">Undo</Button>
           <Button class="btn" :disabled="!spriteRedo.length" @click="redoSprite">Redo</Button>
           <Button class="btn" @click="newSprite">＋ New</Button>
+          <AssetLibraryPicker :assets="imageAssets" label="Use image" @select="importSpriteFromLibrary" />
           <Button class="btn" @click="saveSpriteDraft">Save draft</Button>
           <Button class="btn primary" @click="exportSprite">Export PNG</Button>
           <span class="count-label">{{ spriteZoom }}% · wheel: zoom · middle-drag: pan</span>
@@ -337,12 +362,14 @@ const {
           :source-image="animationSourceImage"
           :source-name="project.imageName"
           @open-slicer="switchWorkspace('slicer')"
+          @asset-export="saveAnimationAsset"
         />
       </section>
 
       <section v-else-if="workspace === 'map'" class="workspace map-workspace">
         <div class="toolbar-wrap">
           <Button class="btn" :disabled="mapView !== 'top'" @click="newMap">＋ New map</Button>
+          <AssetLibraryPicker :assets="imageAssets" label="Shared tilesets" @select="addMapTilesetFromLibrary" />
           <Button class="btn" @click="chooseMapView('iso')">3D preview</Button>
           <Button class="btn" @click="saveMap(true)">Save map</Button>
           <Button class="btn primary" @click="exportCurrent('png')">Export PNG</Button>
@@ -449,9 +476,14 @@ const {
         </Dialog>
       </section>
 
+      <section v-else-if="workspace === 'game-engine'" class="workspace game-engine-workspace">
+        <GameEngineEditor />
+      </section>
+
       <section v-else class="workspace bg-workspace">
         <div class="toolbar-wrap">
           <Button class="btn" @click="chooseBackgroundImage">Choose image</Button>
+          <AssetLibraryPicker :assets="imageAssets" label="Use shared image" @select="chooseBackgroundFromLibrary" />
           <Button class="btn primary" :disabled="!bgImage" @click="processBackground">Remove background</Button>
           <Button class="btn" :disabled="!bgProcessed" @click="exportBackground">Export PNG</Button>
           <span class="muted">{{ bgImageName || "Edge-connected color removal · hard alpha threshold" }}</span>

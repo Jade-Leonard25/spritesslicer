@@ -1,11 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import GoogleSignInButton from '../components/GoogleSignInButton.astro';
+
+export const prerender = true;
 ---
 
 <Layout
 	title="Sign in | FrameSlice"
 	description="Sign in to your FrameSlice pixel art workspace."
+	noindex={true}
 >
 	<main class="grid min-h-screen place-items-center px-5 py-8 sm:px-8">
 		<div class="pointer-events-none fixed -left-40 top-0 -z-10 size-[30rem] rounded-full bg-violet/10 blur-[120px]"></div>

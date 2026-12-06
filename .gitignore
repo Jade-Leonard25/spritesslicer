@@ -11,6 +11,7 @@ src-tauri/gen/
 node_modules
 dist
 dist-ssr
+.vercel/
 *.local
 
 # Editor directories and files

@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { motion } from "motion-v";
 import Button from "../../ui/Button.vue";
 import Input from "../../ui/Input.vue";
+import PanelResizeHandle from "../../layout/PanelResizeHandle.vue";
 
 const props = defineProps({
   slices: { type: Array, required: true },
@@ -10,7 +11,7 @@ const props = defineProps({
   sourceName: { type: String, default: "" },
 });
 
-const emit = defineEmits(["open-slicer"]);
+const emit = defineEmits(["open-slicer", "asset-export"]);
 const frames = ref([]);
 const frameOrderUndo = ref([]);
 const currentIndex = ref(0);
@@ -19,6 +20,7 @@ const dropTargetIndex = ref(null);
 const duration = ref(120);
 const playing = ref(false);
 const exportError = ref("");
+const sidebarWidth = ref(220);
 const currentFrame = computed(() => frames.value[currentIndex.value] ?? null);
 let playbackTimer = null;
 
@@ -171,10 +173,17 @@ async function exportSpritesheet() {
     const blob = await new Promise((resolve, reject) => {
       canvas.toBlob((result) => result ? resolve(result) : reject(new Error("PNG encoding failed.")), "image/png");
     });
+    const name = `animation-${images.length}-frames.png`;
+    emit("asset-export", {
+      blob,
+      name,
+      frameCount: images.length,
+      frameDuration: duration.value,
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `animation-${images.length}-frames.png`;
+    link.download = name;
     link.click();
     URL.revokeObjectURL(url);
   } catch (error) {
@@ -206,7 +215,7 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <div v-if="frames.length" class="sprite-animation-content">
+    <div v-if="frames.length" class="sprite-animation-content" :style="{ '--animation-sidebar-width': `${sidebarWidth}px` }">
       <motion.section
         class="sprite-animation-stage"
         :initial="{ opacity: 0, y: 8 }"
@@ -233,6 +242,16 @@ onUnmounted(() => {
         </label>
         <p class="sprite-animation-instructions">Drag frames in the timeline to reorder them · Play to preview · Adjust frame duration above</p>
       </motion.section>
+
+      <PanelResizeHandle
+        class="animation-sidebar-resizer"
+        side="right"
+        label="animation frames"
+        :width="sidebarWidth"
+        :min="170"
+        :max="420"
+        @update:width="sidebarWidth = $event"
+      />
 
       <aside class="sprite-animation-sidebar">
         <section v-if="sourceImage" class="sprite-animation-source">
@@ -310,7 +329,7 @@ onUnmounted(() => {
 .sprite-animation-actions { display: flex; align-items: center; gap: 7px; }
 .animation-duration { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 9px; }
 .animation-duration :deep(.ui-input) { width: 58px; height: 28px; }
-.sprite-animation-content { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; }
+.sprite-animation-content { display: grid; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr) 12px minmax(170px, var(--animation-sidebar-width, 220px)); gap: 8px; }
 .sprite-animation-sidebar { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 8px; }
 .sprite-animation-source { display: flex; min-height: 0; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
 .sprite-animation-source > header, .sprite-animation-timeline > header { display: flex; justify-content: space-between; gap: 5px; }
@@ -344,6 +363,7 @@ onUnmounted(() => {
   .sprite-animation-toolbar { align-items: flex-start; flex-direction: column; }
   .sprite-animation-actions { flex-wrap: wrap; }
   .sprite-animation-content { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 180px; }
+  .animation-sidebar-resizer { display: none; }
   .sprite-animation-sidebar { display: grid; grid-template-columns: 1fr 1.4fr; }
   .sprite-animation-source { min-height: 0; }
   .sprite-animation-timeline { overflow: hidden; }

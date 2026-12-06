@@ -5,6 +5,12 @@ import { useStudioFiles } from "./useStudioFiles.js";
 import { useStudioCanvas } from "./useStudioCanvas.js";
 import { useStudioShell } from "./useStudioShell.js";
 import {
+  getProjectAsset,
+  listProjectAssets,
+  saveProjectAsset,
+  subscribeToAssetChanges,
+} from "../engine/io/AssetLibrary";
+import {
   canvasBlob,
   createMap,
   createProject,
@@ -24,6 +30,7 @@ const workspaces = [
   { id: "animation", label: "Sprite animator", icon: "SA" },
   { id: "map", label: "Map creator", icon: "MP" },
   { id: "background", label: "Background remover", icon: "BG" },
+  { id: "game-engine", label: "2D Game Engine", icon: "2D" },
 ];
 function readSession() {
   try {
@@ -50,11 +57,14 @@ const profileEmail = ref("");
 const profileError = ref("");
 const workspace = computed(() => typeof route.params.workspace === "string" ? route.params.workspace : "slicer");
 const sidebarCollapsed = ref(false);
+const workspaceSidebarWidth = ref(204);
 const activeMenu = ref("");
 const canvasPan = ref(null);
 const statusMessage = ref("Ready · local workspace");
 const toast = ref("");
 const project = reactive(createProject());
+const projectAssets = ref([]);
+const imageAssets = computed(() => projectAssets.value.filter((asset) => asset.mimeType.startsWith("image/")));
 const projectPath = ref("");
 const sourceImage = ref(null);
 const imagePicker = ref(null);
@@ -297,15 +307,25 @@ function getAnimationSlices() {
 
 
 
-async function chooseImage() {
+async function chooseImage(file = null, libraryAssetId = null) {
   try {
-    const picked = await pickFile("image");
+    const picked = file
+      ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), file }
+      : await pickFile("image");
     if (!picked) return;
     if (picked.bytes.byteLength > 64 * 1024 * 1024) throw new Error("Images must be smaller than 64 MB.");
     const dataUrl = bytesToDataUrl(picked.bytes, picked.name);
     const image = await loadImage(dataUrl);
     if (image.width > 4096 || image.height > 4096 || image.width * image.height > 16_777_216) {
       throw new Error("Image dimensions must be at most 4096 × 4096 pixels.");
+    }
+    if (!libraryAssetId) {
+      await saveProjectAsset({
+        blob: picked.file ?? new Blob([picked.bytes], { type: picked.file?.type || "image/png" }),
+        name: picked.name,
+        kind: "image",
+        details: { source: "Image slicer", width: image.width, height: image.height },
+      });
     }
     sliceBackgroundResults.clear();
     excludedAnimationSliceIds.value = new Set();
@@ -325,6 +345,29 @@ async function chooseImage() {
     refreshSlicePreviews();
   } catch (error) {
     notify(`Couldn't open image: ${error.message}`);
+  }
+}
+
+async function getAssetFile(assetId) {
+  const asset = await getProjectAsset(assetId);
+  if (!asset) throw new Error("That asset is no longer available in the shared library.");
+  if (!asset.mimeType.startsWith("image/")) throw new Error("Choose an image asset.");
+  return new File([asset.blob], asset.name, { type: asset.mimeType });
+}
+
+async function chooseImageFromLibrary(assetId) {
+  try {
+    await chooseImage(await getAssetFile(assetId), assetId);
+  } catch (error) {
+    notify(`Couldn't open shared image: ${error.message}`);
+  }
+}
+
+async function refreshProjectAssets() {
+  try {
+    projectAssets.value = await listProjectAssets();
+  } catch (error) {
+    notify(`Couldn't load the shared asset library: ${error.message}`);
   }
 }
 
@@ -618,10 +661,15 @@ async function exportSliceBackground(slice) {
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
     canvas.getContext("2d").drawImage(image, 0, 0);
-    await saveImageFile(
-      await canvasBlob(canvas, "image/png"),
-      `${safeName(project.name)}-r${slice.row + 1}-c${slice.column + 1}-transparent.png`,
-    );
+    const blob = await canvasBlob(canvas, "image/png");
+    const filename = `${safeName(project.name)}-r${slice.row + 1}-c${slice.column + 1}-transparent.png`;
+    await saveProjectAsset({
+      blob,
+      name: filename,
+      kind: "slice",
+      details: { row: slice.row, column: slice.column, source: "Image slicer" },
+    });
+    await saveImageFile(blob, filename);
     notify(`Exported transparent row ${slice.row + 1}, column ${slice.column + 1}.`);
   } catch (error) {
     notify(`Couldn't export this transparent slice: ${error.message}`);
@@ -645,6 +693,12 @@ async function exportSlices(format) {
       const mime = format === "jpg" ? "image/jpeg" : "image/png";
       const blob = await canvasBlob(canvas, mime);
       const filename = `${safeName(project.name)}-r${slice.row + 1}-c${slice.column + 1}.${format}`;
+      await saveProjectAsset({
+        blob,
+        name: filename,
+        kind: "slice",
+        details: { row: slice.row, column: slice.column, source: "Image slicer" },
+      });
       downloadBlob(blob, filename);
     }
     notify(`Exported ${slices.length} ${format.toUpperCase()} slices.`);
@@ -889,12 +943,24 @@ function newSprite() {
   drawSprite();
 }
 
-function saveSpriteDraft() {
+async function saveSpriteDraft() {
   localStorage.setItem("frameslice.spriteDraft", JSON.stringify({
     size: spriteSize.value,
     pixels: spritePixels.value,
   }));
-  notify("Sprite draft saved on this device.");
+  try {
+    if (spriteCanvas.value) {
+      await saveProjectAsset({
+        blob: await canvasBlob(spriteCanvas.value, "image/png"),
+        name: `sprite-${spriteSize.value}x${spriteSize.value}.png`,
+        kind: "sprite",
+        details: { source: "Sprite creator", width: spriteSize.value, height: spriteSize.value },
+      });
+    }
+    notify("Sprite draft saved on this device and added to the shared asset library.");
+  } catch (error) {
+    notify(`Couldn't add the sprite draft to the shared asset library: ${error.message}`);
+  }
 }
 
 function loadSpriteDraft() {
@@ -1298,10 +1364,10 @@ function redoMap() {
   drawMapPreview();
 }
 
-async function addMapTileset(file = null) {
+async function addMapTileset(file = null, libraryAssetId = null) {
   try {
     const picked = file
-      ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }
+      ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), file }
       : await pickFile("image");
     if (!picked) return;
     if (picked.bytes.byteLength > 64 * 1024 * 1024) {
@@ -1329,8 +1395,24 @@ async function addMapTileset(file = null) {
         `This image is ${image.naturalWidth} × ${image.naturalHeight}px, smaller than one ${mapSourceTileWidth.value} × ${mapSourceTileHeight.value}px tile.`,
       );
     }
+    const tilesetId = crypto.randomUUID();
+    if (!libraryAssetId) {
+      await saveProjectAsset({
+        id: tilesetId,
+        blob: picked.file ?? new Blob([picked.bytes], { type: picked.file?.type || "image/png" }),
+        name: picked.name,
+        kind: "tileset",
+        details: {
+          source: "Map creator",
+          tileWidth: mapSourceTileWidth.value,
+          tileHeight: mapSourceTileHeight.value,
+          columns,
+          rows,
+        },
+      });
+    }
     const tileset = {
-      id: crypto.randomUUID(),
+      id: tilesetId,
       name: picked.name,
       src,
       tileW: mapSourceTileWidth.value,
@@ -1348,6 +1430,14 @@ async function addMapTileset(file = null) {
     notify(`Added ${picked.name} · ${columns * rows} tiles. Select a tile, then click or drag on the map.`);
   } catch (error) {
     notify(`Couldn't add tileset: ${error.message}`);
+  }
+}
+
+async function addMapTilesetFromLibrary(assetId) {
+  try {
+    await addMapTileset(await getAssetFile(assetId), assetId);
+  } catch (error) {
+    notify(`Couldn't use shared image as a tileset: ${error.message}`);
   }
 }
 
@@ -1459,6 +1549,12 @@ function newMap() {
 async function saveMap() {
   try {
     const content = JSON.stringify(mapDoc.value, null, 2);
+    await saveProjectAsset({
+      blob: new Blob([content], { type: "application/json" }),
+      name: "map.slcmap",
+      kind: "map",
+      details: { source: "Map creator", width: mapDoc.value.width, height: mapDoc.value.height },
+    });
     const path = await saveTextFile(content, "map.slcmap");
     if (path) {
       projectPath.value = path;
@@ -1498,11 +1594,22 @@ async function openMap() {
   }
 }
 
-async function chooseBackgroundImage() {
+async function chooseBackgroundImage(file = null, libraryAssetId = null) {
   try {
-    const picked = await pickFile("image");
+    const picked = file
+      ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), file }
+      : await pickFile("image");
     if (!picked) return;
-    bgImage.value = await loadImage(bytesToDataUrl(picked.bytes, picked.name));
+    const image = await loadImage(bytesToDataUrl(picked.bytes, picked.name));
+    if (!libraryAssetId) {
+      await saveProjectAsset({
+        blob: picked.file ?? new Blob([picked.bytes], { type: picked.file?.type || "image/png" }),
+        name: picked.name,
+        kind: "image",
+        details: { source: "Background remover", width: image.width, height: image.height },
+      });
+    }
+    bgImage.value = image;
     bgImageName.value = picked.name;
     bgProcessed.value = false;
     bgSettingsUndo.value = [];
@@ -1511,6 +1618,69 @@ async function chooseBackgroundImage() {
     drawBackground();
   } catch (error) {
     notify(`Couldn't open background image: ${error.message}`);
+  }
+}
+
+async function chooseBackgroundFromLibrary(assetId) {
+  try {
+    await chooseBackgroundImage(await getAssetFile(assetId), assetId);
+  } catch (error) {
+    notify(`Couldn't use shared image in the background remover: ${error.message}`);
+  }
+}
+
+async function importSpriteFromLibrary(assetId) {
+  let imageUrl = "";
+  try {
+    const asset = await getProjectAsset(assetId);
+    if (!asset) throw new Error("That asset is no longer available in the shared library.");
+    if (!asset.mimeType.startsWith("image/")) throw new Error("Choose an image asset.");
+    imageUrl = URL.createObjectURL(asset.blob);
+    const image = await loadImage(imageUrl);
+    saveSpriteHistory();
+    const size = image.naturalWidth > 32 || image.naturalHeight > 32 ? 64
+      : image.naturalWidth > 16 || image.naturalHeight > 16 ? 32
+        : 16;
+    spriteSize.value = size;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Canvas rendering is unavailable.");
+    context.imageSmoothingEnabled = false;
+    const scale = Math.min(size / image.naturalWidth, size / image.naturalHeight);
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    context.drawImage(image, Math.floor((size - width) / 2), Math.floor((size - height) / 2), width, height);
+    const { data } = context.getImageData(0, 0, size, size);
+    spritePixels.value = Array.from({ length: size * size }, (_, index) => {
+      const offset = index * 4;
+      if (data[offset + 3] < 128) return null;
+      return `#${[data[offset], data[offset + 1], data[offset + 2]]
+        .map((channel) => channel.toString(16).padStart(2, "0"))
+        .join("")}`;
+    });
+    await nextTick(drawSprite);
+    notify(`Loaded ${asset.name} into the sprite creator.`);
+  } catch (error) {
+    notify(`Couldn't import shared image into the sprite creator: ${error.message}`);
+  } finally {
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+  }
+}
+
+async function saveAnimationAsset({ blob, name, frameCount, frameDuration }) {
+  try {
+    await saveProjectAsset({
+      blob,
+      name,
+      kind: "animation",
+      details: { source: "Sprite animator", frameCount, frameDuration },
+    });
+    await refreshProjectAssets();
+    notify(`${name} added to the shared asset library.`);
+  } catch (error) {
+    notify(`Couldn't save animation to the shared asset library: ${error.message}`);
   }
 }
 
@@ -1582,10 +1752,17 @@ async function exportSprite() {
   if (!spriteCanvas.value) return;
   try {
     const blob = await canvasBlob(spriteCanvas.value, "image/png");
-    downloadBlob(blob, `sprite-${spriteSize.value}x${spriteSize.value}.png`);
+    const filename = `sprite-${spriteSize.value}x${spriteSize.value}.png`;
+    await saveProjectAsset({
+      blob,
+      name: filename,
+      kind: "sprite",
+      details: { source: "Sprite creator", width: spriteSize.value, height: spriteSize.value },
+    });
+    downloadBlob(blob, filename);
     notify("Sprite exported as PNG.");
   } catch (error) {
-    notify(`Couldn't export sprite: ${error.message}`);
+    notify(`Couldn't export sprite or add it to the shared asset library: ${error.message}`);
   }
 }
 
@@ -1593,10 +1770,17 @@ async function exportBackground() {
   if (!bgCanvas.value) return;
   try {
     const blob = await canvasBlob(bgCanvas.value, "image/png");
-    downloadBlob(blob, `${safeName(bgImageName.value)}-transparent.png`);
-    notify("Transparent PNG exported.");
+    const filename = `${safeName(bgImageName.value)}-transparent.png`;
+    await saveProjectAsset({
+      blob,
+      name: filename,
+      kind: "background",
+      details: { source: "Background remover", transparent: true },
+    });
+    downloadBlob(blob, filename);
+    notify("Transparent PNG exported and added to the shared asset library.");
   } catch (error) {
-    notify(`Couldn't export PNG: ${error.message}`);
+    notify(`Couldn't export PNG or add it to the shared asset library: ${error.message}`);
   }
 }
 
@@ -1621,6 +1805,12 @@ async function exportCurrent(format) {
     await nextTick(drawMapPreview);
     if (mapCanvas.value) {
       const blob = await canvasBlob(mapCanvas.value, "image/png");
+      await saveProjectAsset({
+        blob,
+        name: "map.png",
+        kind: "map",
+        details: { source: "Map creator", format: "PNG" },
+      });
       await saveImageFile(blob, "map.png");
     }
     return;
@@ -1665,15 +1855,22 @@ watch(
   },
 );
 
+let unsubscribeAssetLibrary = null;
 onMounted(() => {
   window.addEventListener("keydown", handleMapEscape);
   window.addEventListener("keydown", handleEditorUndo);
   window.addEventListener("contextmenu", disableNativeContextMenu, true);
   loadSpriteDraft();
+  void refreshProjectAssets();
+  unsubscribeAssetLibrary = subscribeToAssetChanges(() => {
+    void refreshProjectAssets();
+  });
   nextTick(renderActiveWorkspace);
 });
 
 onUnmounted(() => {
+  unsubscribeAssetLibrary?.();
+  unsubscribeAssetLibrary = null;
   window.removeEventListener("keydown", handleMapEscape);
   window.removeEventListener("keydown", handleEditorUndo);
   window.removeEventListener("contextmenu", disableNativeContextMenu, true);
@@ -1684,6 +1881,7 @@ onUnmounted(() => {
     activeMenu,
     addMapLayer,
     addMapTileset,
+    addMapTilesetFromLibrary,
     animationSlices,
     animationSourceImage,
     authEmail,
@@ -1703,7 +1901,9 @@ onUnmounted(() => {
     bgZoom,
     changeSlicerPage,
     chooseBackgroundImage,
+    chooseBackgroundFromLibrary,
     chooseImage,
+    chooseImageFromLibrary,
     chooseMapView,
     closeMapContextMenu,
     closeMapViewDialog,
@@ -1725,6 +1925,8 @@ onUnmounted(() => {
     filledSpritePixels,
     guideCountLimit,
     imagePicker,
+    imageAssets,
+    importSpriteFromLibrary,
     mapBrushRegion,
     mapCanvas,
     mapContextMenu,
@@ -1761,6 +1963,7 @@ onUnmounted(() => {
     profileError,
     profileName,
     project,
+    projectAssets,
     projectPicker,
     redoSprite,
     removeMapTileset,
@@ -1770,6 +1973,7 @@ onUnmounted(() => {
     runMenuAction,
     saveAs,
     saveCurrent,
+    saveAnimationAsset,
     saveMap,
     saveProfile,
     saveSpriteDraft,
@@ -1817,6 +2021,7 @@ onUnmounted(() => {
     updateBackgroundSetting,
     user,
     workspace,
+    workspaceSidebarWidth,
     workspaceName,
     workspaces,
     zoomCanvas,

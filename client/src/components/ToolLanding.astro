@@ -1,0 +1,83 @@
+---
+import type { ToolPage } from '../data/tools';
+
+interface Props {
+	tool: ToolPage;
+}
+
+const { tool } = Astro.props;
+const appUrl = `https://spritesslicer.vercel.app/#/studio/${tool.workspace}`;
+---
+
+<main>
+	<header class="mx-auto flex w-full max-w-7xl items-center justify-between px-6 py-5 sm:px-10">
+		<a href="/" class="text-base font-bold tracking-tight text-white">FrameSlice</a>
+		<nav class="flex items-center gap-5 text-sm text-muted" aria-label="Main navigation">
+			<a class="transition hover:text-white" href="/#workspaces">All tools</a>
+			<a class="transition hover:text-white" href="/documentation/">Documentation</a>
+		</nav>
+	</header>
+
+	<section class="mx-auto max-w-7xl px-6 pb-16 pt-12 sm:px-10 sm:pb-24 sm:pt-20">
+		<div class="max-w-3xl">
+			<p class="text-xs font-bold tracking-[0.2em] text-mint">FRAMESLICE WORKSPACE</p>
+			<h1 class="mt-5 text-4xl font-semibold leading-tight tracking-[-0.05em] text-white sm:text-6xl">
+				{tool.name}
+			</h1>
+			<p class="mt-5 text-lg leading-8 text-muted">{tool.tagline}</p>
+			<p class="mt-4 max-w-2xl leading-7 text-muted">{tool.intro}</p>
+			<a
+				class="mt-8 inline-flex items-center gap-2 rounded-full bg-coral px-5 py-3 text-sm font-bold text-ink transition hover:-translate-y-0.5 hover:bg-[#ff927d]"
+				href={appUrl}
+			>
+				Open {tool.name}
+				<span aria-hidden="true">↗</span>
+			</a>
+			<p class="mt-4 text-xs text-muted">Your art files stay local to your device.</p>
+		</div>
+
+		<div class="mt-14 grid gap-10 border-t border-line pt-10 md:grid-cols-[0.7fr_1.3fr] md:gap-16">
+			<div>
+				<p class="text-xs font-bold tracking-[0.2em] text-coral">HOW IT WORKS</p>
+				<h2 class="mt-3 text-2xl font-semibold tracking-tight text-white">A focused workflow, from start to export.</h2>
+			</div>
+			<ol class="space-y-4">
+				{tool.workflow.map((step, index) => (
+					<li class="flex gap-4 rounded-xl border border-line bg-white/[0.02] p-5 text-sm leading-6 text-muted">
+						<span class="font-bold text-violet">{String(index + 1).padStart(2, '0')}</span>
+						{step}
+					</li>
+				))}
+			</ol>
+		</div>
+	</section>
+
+	<section class="border-y border-line bg-[#15151b]">
+		<div class="mx-auto max-w-7xl px-6 py-14 sm:px-10 sm:py-20">
+			<div class="max-w-2xl">
+				<p class="text-xs font-bold tracking-[0.2em] text-violet">COMMON QUESTIONS</p>
+				<h2 class="mt-3 text-3xl font-semibold tracking-tight text-white">About {tool.name}</h2>
+			</div>
+			<div class="mt-8 grid gap-4 md:grid-cols-3">
+				{tool.faq.map(({ question, answer }) => (
+					<article class="rounded-xl border border-line bg-[#1a1a22] p-5">
+						<h3 class="font-semibold text-white">{question}</h3>
+						<p class="mt-3 text-sm leading-6 text-muted">{answer}</p>
+					</article>
+				))}
+			</div>
+			<a
+				class="mt-9 inline-flex items-center gap-2 rounded-full bg-coral px-5 py-3 text-sm font-bold text-ink transition hover:-translate-y-0.5 hover:bg-[#ff927d]"
+				href={appUrl}
+			>
+				Try {tool.name}
+				<span aria-hidden="true">↗</span>
+			</a>
+		</div>
+	</section>
+
+	<footer class="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-7 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-10">
+		<a href="/" class="font-bold tracking-tight text-white">FrameSlice <span class="font-normal text-muted">Pixel Art Studio & 2D Game Engine</span></a>
+		<span>No ads on the FrameSlice marketing site.</span>
+	</footer>
+</main>

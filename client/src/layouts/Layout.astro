@@ -1,24 +1,18 @@
 ---
 import '../styles/global.css';
+import SeoHead from '../components/SeoHead.astro';
 
-const defaultTitle = 'FrameSlice | Pixel Art & Sprite Sheet Studio';
+const defaultTitle = 'FrameSlice | Pixel Art Studio & 2D Game Engine';
 const defaultDescription =
-	'FrameSlice is a free sprite editor for beginners and professionals. Draw pixel art, mirror sprites, animate frames, slice sprite sheets, build tile maps, and prepare game-ready assets.';
+	'Create pixel art, sprites, animations, tilemaps, and 2D game scenes with FrameSlice. A browser-based creative workflow where your files stay local.';
 const {
 	title = defaultTitle,
 	description = defaultDescription,
-	structuredData = {
-		'@context': 'https://schema.org',
-		'@type': 'SoftwareApplication',
-		name: 'FrameSlice',
-		applicationCategory: 'MultimediaApplication',
-		description: defaultDescription,
-	},
+	canonicalPath,
+	ogImage,
+	noindex = false,
+	structuredData,
 } = Astro.props;
-const canonicalUrl = new URL(
-	Astro.url.pathname,
-	Astro.site ?? new URL('https://sprite-slicer-tools.netlify.app'),
-).href;
 ---
 
 <!doctype html>
@@ -27,23 +21,18 @@ const canonicalUrl = new URL(
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="canonical" href={canonicalUrl} />
 		<meta name="theme-color" content="#111116" />
-		<meta name="robots" content="index, follow" />
-		<meta name="keywords" content="sprite editor, pixel art editor, sprite animator, sprite sheet slicer, sprite mirror, game asset creator" />
-		<meta name="description" content={description} />
 		<meta name="generator" content={Astro.generator} />
-		<meta property="og:type" content="website" />
-		<meta property="og:site_name" content="FrameSlice" />
-		<meta property="og:url" content={canonicalUrl} />
-		<meta property="og:title" content={title} />
-		<meta property="og:description" content={description} />
 		<meta property="og:locale" content="en_US" />
-		<meta name="twitter:card" content="summary" />
-		<meta name="twitter:title" content={title} />
-		<meta name="twitter:description" content={description} />
+		<SeoHead
+			title={title}
+			description={description}
+			canonicalPath={canonicalPath}
+			ogImage={ogImage}
+			noindex={noindex}
+			structuredData={structuredData}
+		/>
 		<title>{title}</title>
-		<script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
 	</head>
 	<body>
 		<slot />
