@@ -93,18 +93,30 @@ func (CommunityPost) TableName() string {
 }
 
 type CommunityReply struct {
-	ID        string        `gorm:"column:id;type:uuid;primaryKey"`
-	PostID    string        `gorm:"column:post_id;type:uuid;not null;index:community_reply_post_id_idx"`
-	UserID    string        `gorm:"column:user_id;type:text;not null;index:community_reply_user_id_idx"`
-	Username  string        `gorm:"column:username;type:text;not null"`
-	Message   string        `gorm:"column:message;type:text;not null"`
-	CreatedAt time.Time     `gorm:"column:created_at;type:timestamp;not null;default:now()"`
-	Post      CommunityPost `gorm:"foreignKey:PostID;references:ID;constraint:OnDelete:CASCADE,OnUpdate:NO ACTION"`
-	User      AuthUser      `gorm:"foreignKey:UserID;references:ID;constraint:OnDelete:CASCADE,OnUpdate:NO ACTION"`
+	ID            string        `gorm:"column:id;type:uuid;primaryKey"`
+	PostID        string        `gorm:"column:post_id;type:uuid;not null;index:community_reply_post_id_idx"`
+	ParentReplyID *string       `gorm:"column:parent_reply_id;type:uuid;index:community_reply_parent_idx"`
+	UserID        string        `gorm:"column:user_id;type:text;not null;index:community_reply_user_id_idx"`
+	Username      string        `gorm:"column:username;type:text;not null"`
+	Message       string        `gorm:"column:message;type:text;not null"`
+	CreatedAt     time.Time     `gorm:"column:created_at;type:timestamp;not null;default:now()"`
+	Post          CommunityPost `gorm:"foreignKey:PostID;references:ID;constraint:OnDelete:CASCADE,OnUpdate:NO ACTION"`
+	User          AuthUser      `gorm:"foreignKey:UserID;references:ID;constraint:OnDelete:CASCADE,OnUpdate:NO ACTION"`
 }
 
 func (CommunityReply) TableName() string {
 	return "community_reply"
+}
+
+type CommunityReplyLike struct {
+	ID        string    `gorm:"column:id;type:uuid;primaryKey"`
+	ReplyID   string    `gorm:"column:reply_id;type:uuid;not null;uniqueIndex:community_reply_like_reply_user_unique"`
+	UserID    string    `gorm:"column:user_id;type:text;not null;uniqueIndex:community_reply_like_reply_user_unique"`
+	CreatedAt time.Time `gorm:"column:created_at;type:timestamp;not null;default:now()"`
+}
+
+func (CommunityReplyLike) TableName() string {
+	return "community_reply_like"
 }
 
 type CommunityLike struct {
@@ -118,6 +130,21 @@ type CommunityLike struct {
 
 func (CommunityLike) TableName() string {
 	return "community_like"
+}
+
+type CommunityNotification struct {
+	ID              string     `gorm:"column:id;type:uuid;primaryKey"`
+	RecipientUserID string     `gorm:"column:recipient_user_id;type:text;not null;index:community_notification_recipient_created_idx,priority:1"`
+	ActorUserID     string     `gorm:"column:actor_user_id;type:text;not null"`
+	ActorName       string     `gorm:"column:actor_name;type:text;not null"`
+	PostID          string     `gorm:"column:post_id;type:uuid;not null"`
+	Type            string     `gorm:"column:type;type:text;not null"`
+	CreatedAt       time.Time  `gorm:"column:created_at;type:timestamp;not null;index:community_notification_recipient_created_idx,priority:2"`
+	ReadAt          *time.Time `gorm:"column:read_at;type:timestamp"`
+}
+
+func (CommunityNotification) TableName() string {
+	return "community_notification"
 }
 
 type authNamingStrategy struct {

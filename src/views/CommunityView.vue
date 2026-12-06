@@ -1,7 +1,10 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from "vue";
-import { useRoute } from "vue-router";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { Bell, ChevronDown, Heart, LogOut, MessageCircle, RefreshCw, UserRound, X } from "@lucide/vue";
+import { useRoute, useRouter } from "vue-router";
 import Button from "../components/ui/Button.vue";
+import LinkifiedText from "../components/community/LinkifiedText.vue";
+import ReplyThread from "../components/community/ReplyThread.vue";
 import {
   beginDashboardSignIn,
   clearDashboardSession,
@@ -11,18 +14,28 @@ import {
 } from "../lib/dashboardSession.js";
 
 const route = useRoute();
+const router = useRouter();
 const apiUrl = getDashboardApiUrl();
 const user = ref(null);
 const posts = ref([]);
 const replies = ref([]);
+const pendingReplyLikes = ref(new Set());
+const notifications = ref([]);
 const activeFilter = ref("all");
 const openPostID = ref("");
 const replyDraft = ref("");
 const loading = ref(true);
 const repliesLoading = ref(false);
+const pendingLikes = ref(new Set());
 const sendingReply = ref(false);
 const error = ref("");
 const sessionNotice = ref("");
+const notificationError = ref("");
+const notificationsLoading = ref(false);
+const notificationsOpen = ref(false);
+const accountMenuOpen = ref(false);
+const unreadNotificationCount = ref(0);
+const portalRoot = ref(null);
 const canInteract = computed(() => Boolean(user.value && getDashboardAccessToken()));
 const technicalPosts = computed(() => posts.value.filter((post) => post.problem_type === "question"));
 const visiblePosts = computed(() => {
@@ -32,8 +45,42 @@ const visiblePosts = computed(() => {
   }
   return posts.value;
 });
+const replyTree = computed(() => {
+  const nodes = new Map(replies.value.map((reply) => [reply.id, { reply, children: [] }]));
+  const roots = [];
+  for (const reply of replies.value) {
+    const node = nodes.get(reply.id);
+    const parent = reply.parent_reply_id ? nodes.get(reply.parent_reply_id) : null;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
+  return roots;
+});
 
-onMounted(loadCommunity);
+onMounted(() => {
+  void loadCommunity();
+  document.addEventListener("pointerdown", closePortalsOnOutside);
+  document.addEventListener("keydown", closePortalsOnEscape);
+});
+
+onUnmounted(() => {
+  document.removeEventListener("pointerdown", closePortalsOnOutside);
+  document.removeEventListener("keydown", closePortalsOnEscape);
+});
+
+function closePortalsOnOutside(event) {
+  if (!portalRoot.value?.contains(event.target)) {
+    notificationsOpen.value = false;
+    accountMenuOpen.value = false;
+  }
+}
+
+function closePortalsOnEscape(event) {
+  if (event.key === "Escape") {
+    notificationsOpen.value = false;
+    accountMenuOpen.value = false;
+  }
+}
 
 async function loadCommunity() {
   loading.value = true;
@@ -59,8 +106,17 @@ async function loadCommunity() {
     const result = await response.json();
     if (!Array.isArray(result.posts)) throw new Error("The community returned an invalid post list.");
     posts.value = result.posts;
+    if (user.value) void loadNotifications();
     await nextTick();
     if (typeof route.query.post === "string") {
+      if (!posts.value.some((post) => post.id === route.query.post)) {
+        try {
+          await loadPost(route.query.post);
+          await nextTick();
+        } catch (postError) {
+          error.value = postError instanceof Error ? postError.message : "Could not load the linked post.";
+        }
+      }
       document.getElementById(`post-${route.query.post}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   } catch (loadError) {
@@ -79,6 +135,143 @@ function signIn() {
   beginDashboardSignIn("login", "/community");
 }
 
+async function loadPost(postID) {
+  const token = getDashboardAccessToken();
+  const response = await fetch(`${apiUrl}/api/community/posts/${encodeURIComponent(postID)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    cache: "no-store",
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(
+      typeof result?.error === "string" ? result.error : `Could not load post (${response.status}).`,
+    );
+  }
+  if (!result?.post || result.post.id !== postID) {
+    throw new Error("The community returned an invalid post.");
+  }
+  if (!posts.value.some((post) => post.id === postID)) posts.value.unshift(result.post);
+}
+
+async function loadNotifications() {
+  const token = getDashboardAccessToken();
+  if (!token) {
+    notifications.value = [];
+    unreadNotificationCount.value = 0;
+    return;
+  }
+
+  notificationsLoading.value = true;
+  notificationError.value = "";
+  try {
+    const response = await fetch(`${apiUrl}/api/notifications`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    const result = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      clearDashboardSession();
+      user.value = null;
+      notifications.value = [];
+      unreadNotificationCount.value = 0;
+      throw new Error("Your session expired. Please sign in again.");
+    }
+    if (!response.ok) {
+      throw new Error(
+        typeof result?.error === "string" ? result.error : `Could not load notifications (${response.status}).`,
+      );
+    }
+    if (
+      !Array.isArray(result?.notifications) ||
+      !Number.isInteger(result.unread_count) ||
+      result.unread_count < 0
+    ) {
+      throw new Error("The notification response was invalid.");
+    }
+    notifications.value = result.notifications;
+    unreadNotificationCount.value = result.unread_count;
+  } catch (loadError) {
+    notificationError.value = loadError instanceof Error ? loadError.message : "Could not load notifications.";
+  } finally {
+    notificationsLoading.value = false;
+  }
+}
+
+async function toggleNotifications() {
+  if (!canInteract.value) {
+    signIn();
+    return;
+  }
+  accountMenuOpen.value = false;
+  notificationsOpen.value = !notificationsOpen.value;
+  if (notificationsOpen.value) await loadNotifications();
+}
+
+function toggleAccountMenu() {
+  notificationsOpen.value = false;
+  accountMenuOpen.value = !accountMenuOpen.value;
+}
+
+function signOut() {
+  clearDashboardSession();
+  user.value = null;
+  notifications.value = [];
+  unreadNotificationCount.value = 0;
+  accountMenuOpen.value = false;
+  sessionNotice.value = "You are signed out. Sign in to like, reply, and receive notifications.";
+}
+
+function markNotificationRead(notification) {
+  if (notification.read_at) return;
+  const previousReadAt = notification.read_at;
+  notification.read_at = new Date().toISOString();
+  unreadNotificationCount.value = Math.max(0, unreadNotificationCount.value - 1);
+  void (async () => {
+    try {
+      const response = await fetch(`${apiUrl}/api/notifications/${notification.id}/read`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${getDashboardAccessToken()}` },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(
+          typeof result?.error === "string"
+            ? result.error
+            : `Could not mark notification read (${response.status}).`,
+        );
+      }
+    } catch (markError) {
+      notification.read_at = previousReadAt;
+      unreadNotificationCount.value += 1;
+      notificationError.value = markError instanceof Error ? markError.message : "Could not mark notification read.";
+    }
+  })();
+}
+
+async function openNotification(notification) {
+  notificationsOpen.value = false;
+  activeFilter.value = "all";
+  markNotificationRead(notification);
+  try {
+    if (!posts.value.some((post) => post.id === notification.post_id)) {
+      await loadPost(notification.post_id);
+    }
+    await router.push({ name: "community", query: { post: notification.post_id } });
+    await nextTick();
+    document.getElementById(`post-${notification.post_id}`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  } catch (openError) {
+    error.value = openError instanceof Error ? openError.message : "Could not open the post.";
+  }
+}
+
+function notificationText(notification) {
+  return notification.type === "like" ? "liked your post" : "replied to your post";
+}
+
 async function showTechnicalPost(post) {
   activeFilter.value = "technical";
   await nextTick();
@@ -91,6 +284,13 @@ async function toggleLike(post) {
     signIn();
     return;
   }
+  if (pendingLikes.value.has(post.id)) return;
+
+  const previousLiked = post.liked_by_me;
+  const previousLikes = post.likes;
+  post.liked_by_me = !previousLiked;
+  post.likes = Math.max(0, previousLikes + (post.liked_by_me ? 1 : -1));
+  pendingLikes.value = new Set(pendingLikes.value).add(post.id);
   error.value = "";
   try {
     const response = await fetch(`${apiUrl}/api/community/posts/${post.id}/likes`, {
@@ -99,11 +299,26 @@ async function toggleLike(post) {
       cache: "no-store",
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || `Could not update like (${response.status}).`);
+    if (!response.ok) {
+      throw new Error(
+        typeof result?.error === "string"
+          ? result.error
+          : `Could not update like (${response.status}).`,
+      );
+    }
+    if (!Number.isInteger(result?.likes) || typeof result.liked !== "boolean") {
+      throw new Error("The server returned an invalid like update.");
+    }
     post.likes = result.likes;
     post.liked_by_me = result.liked;
   } catch (likeError) {
+    post.likes = previousLikes;
+    post.liked_by_me = previousLiked;
     error.value = likeError instanceof Error ? likeError.message : "Could not update like.";
+  } finally {
+    const remaining = new Set(pendingLikes.value);
+    remaining.delete(post.id);
+    pendingLikes.value = remaining;
   }
 }
 
@@ -118,7 +333,11 @@ async function toggleReplies(post) {
   repliesLoading.value = true;
   error.value = "";
   try {
-    const response = await fetch(`${apiUrl}/api/community/posts/${post.id}/replies`, { cache: "no-store" });
+    const token = getDashboardAccessToken();
+    const response = await fetch(`${apiUrl}/api/community/posts/${post.id}/replies`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `Could not load replies (${response.status}).`);
     if (!Array.isArray(result.replies)) throw new Error("The community returned invalid replies.");
@@ -130,14 +349,58 @@ async function toggleReplies(post) {
   }
 }
 
-async function sendReply(post) {
+async function toggleReplyLike(reply) {
   const token = getDashboardAccessToken();
   if (!token) {
     signIn();
     return;
   }
-  const message = replyDraft.value.trim();
-  if (!message) return;
+  if (pendingReplyLikes.value.has(reply.id)) return;
+
+  const previousLiked = reply.liked_by_me;
+  const previousLikes = reply.likes;
+  reply.liked_by_me = !previousLiked;
+  reply.likes = Math.max(0, previousLikes + (reply.liked_by_me ? 1 : -1));
+  pendingReplyLikes.value = new Set(pendingReplyLikes.value).add(reply.id);
+  error.value = "";
+  try {
+    const response = await fetch(`${apiUrl}/api/community/replies/${reply.id}/likes`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        typeof result?.error === "string"
+          ? result.error
+          : `Could not update reply like (${response.status}).`,
+      );
+    }
+    if (!Number.isInteger(result?.likes) || typeof result.liked !== "boolean") {
+      throw new Error("The server returned an invalid reply-like update.");
+    }
+    reply.likes = result.likes;
+    reply.liked_by_me = result.liked;
+  } catch (likeError) {
+    reply.likes = previousLikes;
+    reply.liked_by_me = previousLiked;
+    error.value = likeError instanceof Error ? likeError.message : "Could not update reply like.";
+  } finally {
+    const remaining = new Set(pendingReplyLikes.value);
+    remaining.delete(reply.id);
+    pendingReplyLikes.value = remaining;
+  }
+}
+
+async function sendReply(post, draft = replyDraft.value, parentReplyID = "") {
+  const token = getDashboardAccessToken();
+  if (!token) {
+    signIn();
+    return false;
+  }
+  const message = draft.trim();
+  if (!message) return false;
 
   sendingReply.value = true;
   error.value = "";
@@ -148,7 +411,7 @@ async function sendReply(post) {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, parent_reply_id: parentReplyID || undefined }),
       cache: "no-store",
     });
     const result = await response.json();
@@ -158,9 +421,11 @@ async function sendReply(post) {
     }
     replies.value.push(result.reply);
     post.replies += 1;
-    replyDraft.value = "";
+    if (!parentReplyID) replyDraft.value = "";
+    return true;
   } catch (replyError) {
     error.value = replyError instanceof Error ? replyError.message : "Could not send reply.";
+    return false;
   } finally {
     sendingReply.value = false;
   }
@@ -186,11 +451,127 @@ function typeLabel(value) {
   <main class="community-page">
     <header class="community-header">
       <RouterLink class="brand" to="/studio/slicer">FrameSlice</RouterLink>
-      <nav aria-label="Dashboard navigation">
-        <RouterLink to="/studio/slicer">Dashboard</RouterLink>
-        <RouterLink class="active-link" to="/community">Community</RouterLink>
-        <RouterLink class="report-link" to="/feedback">Report a problem</RouterLink>
-      </nav>
+      <div class="community-header-right">
+        <nav aria-label="Dashboard navigation">
+          <RouterLink to="/studio/slicer">Dashboard</RouterLink>
+          <RouterLink class="active-link" to="/community">Community</RouterLink>
+          <RouterLink class="report-link" to="/feedback">Report a problem</RouterLink>
+        </nav>
+        <div ref="portalRoot" class="community-portal">
+          <div class="portal-control">
+            <button
+              type="button"
+              class="portal-icon-button"
+              aria-label="Notifications"
+              aria-haspopup="dialog"
+              :aria-expanded="notificationsOpen"
+              :title="canInteract ? 'Notifications' : 'Sign in to view notifications'"
+              @click="toggleNotifications"
+            >
+              <Bell :size="17" aria-hidden="true" />
+              <span v-if="unreadNotificationCount" class="notification-badge">
+                {{ unreadNotificationCount > 99 ? "99+" : unreadNotificationCount }}
+              </span>
+            </button>
+            <section
+              v-if="notificationsOpen"
+              class="notification-panel"
+              role="dialog"
+              aria-label="Notifications"
+            >
+              <header class="portal-panel-header">
+                <div>
+                  <strong>Notifications</strong>
+                  <small>{{ unreadNotificationCount }} unread</small>
+                </div>
+                <div class="portal-panel-actions">
+                  <button
+                    type="button"
+                    class="portal-close"
+                    aria-label="Reload notifications"
+                    title="Reload notifications"
+                    :disabled="notificationsLoading"
+                    @click="loadNotifications"
+                  >
+                    <RefreshCw :size="15" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="portal-close"
+                    aria-label="Close notifications"
+                    @click="notificationsOpen = false"
+                  >
+                    <X :size="16" aria-hidden="true" />
+                  </button>
+                </div>
+              </header>
+              <p v-if="notificationError" class="notification-error" role="alert">{{ notificationError }}</p>
+              <p v-if="notificationsLoading" class="notification-empty">Loading notifications…</p>
+              <div v-else-if="notifications.length" class="notification-list">
+                <button
+                  v-for="notification in notifications"
+                  :key="notification.id"
+                  type="button"
+                  class="notification-item"
+                  :class="{ unread: !notification.read_at }"
+                  @click="openNotification(notification)"
+                >
+                  <span class="notification-type-icon">
+                    <Heart v-if="notification.type === 'like'" :size="15" aria-hidden="true" />
+                    <MessageCircle v-else :size="15" aria-hidden="true" />
+                  </span>
+                  <span class="notification-copy">
+                    <strong>{{ notification.actor_name }} {{ notificationText(notification) }}</strong>
+                    <small>{{ formatDate(notification.created_at) }}</small>
+                  </span>
+                  <span v-if="!notification.read_at" class="unread-indicator" aria-label="Unread"></span>
+                </button>
+              </div>
+              <p v-else-if="!notificationsLoading && !notificationError" class="notification-empty">You’re all caught up.</p>
+            </section>
+          </div>
+
+          <div class="portal-control">
+            <button
+              type="button"
+              class="account-trigger"
+              :aria-label="user ? `${user.name} account menu` : 'Sign in'"
+              aria-haspopup="menu"
+              :aria-expanded="accountMenuOpen"
+              @click="toggleAccountMenu"
+            >
+              <span class="portal-avatar">
+                <span v-if="user">{{ user.name.slice(0, 1).toUpperCase() }}</span>
+                <UserRound v-else :size="16" aria-hidden="true" />
+              </span>
+              <span class="portal-account-name">{{ user ? user.name : "Sign in" }}</span>
+              <ChevronDown :size="14" aria-hidden="true" />
+            </button>
+            <div v-if="accountMenuOpen" class="portal-account-menu" role="menu" aria-label="Account menu">
+              <template v-if="user">
+                <div class="portal-account-details">
+                  <strong>{{ user.name }}</strong>
+                  <small>{{ user.email }}</small>
+                </div>
+                <RouterLink class="portal-menu-item" role="menuitem" to="/studio/slicer" @click="accountMenuOpen = false">
+                  <UserRound :size="15" aria-hidden="true" />Open studio
+                </RouterLink>
+                <button type="button" class="portal-menu-item" role="menuitem" @click="signOut">
+                  <LogOut :size="15" aria-hidden="true" />Sign out
+                </button>
+              </template>
+              <template v-else>
+                <RouterLink class="portal-menu-item" role="menuitem" to="/login" @click="accountMenuOpen = false">
+                  <UserRound :size="15" aria-hidden="true" />Sign in
+                </RouterLink>
+                <RouterLink class="portal-menu-item" role="menuitem" to="/register" @click="accountMenuOpen = false">
+                  Create account
+                </RouterLink>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
     </header>
 
     <section class="community-layout">
@@ -238,9 +619,15 @@ function typeLabel(value) {
                 </div>
                 <span class="problem-type">{{ typeLabel(post.problem_type) }}</span>
               </header>
-              <p class="post-message">{{ post.complaint }}</p>
+              <p class="post-message"><LinkifiedText :text="post.complaint" /></p>
               <footer class="post-actions">
-                <button type="button" :class="{ liked: post.liked_by_me }" @click="toggleLike(post)">
+                <button
+                  type="button"
+                  :class="{ liked: post.liked_by_me }"
+                  :disabled="pendingLikes.has(post.id)"
+                  :aria-pressed="post.liked_by_me"
+                  @click="toggleLike(post)"
+                >
                   ♥ {{ post.likes }} <span>{{ post.liked_by_me ? "Liked" : "Like" }}</span>
                 </button>
                 <button type="button" @click="toggleReplies(post)">
@@ -252,11 +639,18 @@ function typeLabel(value) {
               <section v-if="openPostID === post.id" class="reply-section">
                 <p v-if="repliesLoading" class="community-state">Loading replies…</p>
                 <div v-else-if="replies.length" class="reply-list">
-                  <article v-for="reply in replies" :key="reply.id" class="reply-item">
-                    <strong>{{ reply.username }}</strong>
-                    <time :datetime="reply.created_at">{{ formatDate(reply.created_at) }}</time>
-                    <p>{{ reply.message }}</p>
-                  </article>
+                  <ReplyThread
+                    v-for="reply in replyTree"
+                    :key="reply.reply.id"
+                    :node="reply"
+                    :post="post"
+                    :can-interact="canInteract"
+                    :pending-likes="pendingReplyLikes"
+                    :sending-reply="sendingReply"
+                    :on-toggle-like="toggleReplyLike"
+                    :on-send-reply="sendReply"
+                    :on-sign-in="signIn"
+                  />
                 </div>
                 <p v-else class="community-state">No replies yet.</p>
                 <form v-if="canInteract" class="reply-form" @submit.prevent="sendReply(post)">
@@ -344,11 +738,72 @@ function typeLabel(value) {
   border-bottom: 1px solid #2a2b35;
 }
 
+.community-header-right { display: flex; align-items: center; gap: 17px; }
 .community-header nav { gap: 18px; }
 .community-header a { color: #bcb4d5; text-decoration: none; }
 .community-header a:hover, .community-header .active-link { color: #fff; }
 .community-header .brand { color: #fff; font-size: 15px; font-weight: 700; }
 .community-header .report-link { color: #ff8872; }
+.community-portal { display: flex; align-items: center; gap: 8px; }
+.portal-control { position: relative; }
+.portal-icon-button,
+.account-trigger {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 9px;
+  border: 1px solid #30313b;
+  border-radius: 8px;
+  background: #191a22;
+  color: #d3cede;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.portal-icon-button { position: relative; width: 36px; padding: 0; }
+.portal-icon-button:hover, .account-trigger:hover, .account-trigger[aria-expanded="true"] { border-color: #51416f; background: #211d2b; color: #fff; }
+.notification-badge { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border: 2px solid #101116; border-radius: 999px; background: #ff806b; color: #21151a; font-size: 8px; font-weight: 800; line-height: 13px; }
+.portal-avatar { display: grid; width: 23px; height: 23px; flex: 0 0 23px; place-items: center; border-radius: 50%; background: #382e50; color: #dfd4ff; font-size: 10px; font-weight: 750; }
+.portal-account-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notification-panel,
+.portal-account-menu {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 9px);
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid #393a46;
+  border-radius: 11px;
+  background: #191a22;
+  box-shadow: 0 16px 42px #0009;
+}
+.portal-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; border-bottom: 1px solid #2c2d37; }
+.portal-panel-header div { display: grid; gap: 2px; }
+.portal-panel-header strong { font-size: 12px; }
+.portal-panel-header small, .notification-copy small { color: #898a98; font-size: 9px; }
+.portal-panel-actions { display: flex; align-items: center; gap: 3px; }
+.portal-close { display: grid; width: 27px; height: 27px; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #a9a9b5; cursor: pointer; }
+.portal-close:hover { background: #292a35; color: #fff; }
+.portal-close:disabled { opacity: .5; cursor: wait; }
+.notification-list { max-height: 360px; overflow: auto; }
+.notification-item { display: grid; width: 100%; grid-template-columns: 30px minmax(0, 1fr) 7px; align-items: center; gap: 9px; padding: 11px 13px; border: 0; border-bottom: 1px solid #292a34; background: transparent; color: #d6d4dd; text-align: left; cursor: pointer; }
+.notification-item:hover, .notification-item.unread { background: #211e2c; }
+.notification-type-icon { display: grid; width: 29px; height: 29px; place-items: center; border-radius: 8px; background: #30243c; color: #cfb8ff; }
+.notification-copy { display: grid; min-width: 0; gap: 4px; }
+.notification-copy strong { overflow: hidden; font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.unread-indicator { width: 7px; height: 7px; border-radius: 50%; background: #aa8cff; }
+.notification-empty { margin: 0; padding: 22px 14px; color: #9393a0; font-size: 10px; text-align: center; }
+.notification-error { margin: 9px 12px 0; color: #ff9a9a; font-size: 10px; }
+.portal-account-menu { width: 225px; padding: 5px; }
+.portal-account-details { display: grid; gap: 4px; padding: 10px 9px; border-bottom: 1px solid #2c2d37; }
+.portal-account-details strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.portal-account-details small { overflow: hidden; color: #9293a0; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.portal-menu-item { display: flex; width: 100%; min-height: 34px; align-items: center; gap: 9px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: #d1cfda !important; font: inherit; font-size: 10px; text-align: left; text-decoration: none; cursor: pointer; }
+.portal-menu-item:hover { background: #292a35; color: #fff !important; }
+.portal-menu-item svg { color: #a59db7; }
 
 .community-layout {
   width: min(1120px, 100%);
@@ -416,14 +871,12 @@ h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .post-message { margin: 15px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .post-actions { gap: 16px; border-top: 1px solid #2a2b35; padding-top: 10px; }
 .post-actions button { padding: 4px 6px; border: 0; background: transparent; color: #a9a9b5; font: inherit; font-size: 12px; cursor: pointer; }
+.post-actions button:disabled { cursor: wait; opacity: .7; }
 .post-actions button:hover, .post-actions button.liked { color: #ff8f9c; }
 .sign-in-hint { margin-left: auto; color: #848492; font-size: 10px; }
 
 .reply-section { display: grid; gap: 11px; margin-top: 10px; padding: 12px 0 0 44px; border-top: 1px solid #2a2b35; }
 .reply-list { display: grid; gap: 9px; }
-.reply-item { padding: 9px 11px; border-radius: 8px; background: #13141a; }
-.reply-item strong { margin-right: 8px; font-size: 11px; }
-.reply-item p { margin: 5px 0 0; color: #d2d0da; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reply-form { align-items: flex-end; gap: 8px; }
 .reply-form textarea { min-width: 0; flex: 1; resize: vertical; padding: 9px; border: 1px solid #383944; border-radius: 7px; outline: none; background: #121319; color: #f3f2f7; font: inherit; }
 .reply-form textarea:focus { border-color: #9f85ec; }

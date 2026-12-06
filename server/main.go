@@ -96,7 +96,9 @@ func run() error {
 		&OAuthState{},
 		&CommunityPost{},
 		&CommunityReply{},
+		&CommunityReplyLike{},
 		&CommunityLike{},
+		&CommunityNotification{},
 	); err != nil {
 		return fmt.Errorf("auto-migrate auth tables: %w", err)
 	}
@@ -137,9 +139,13 @@ func run() error {
 	mux.Handle("POST /feedback", feedbackEndpoint)
 	mux.Handle("POST /api/feedback", feedbackEndpoint)
 	mux.Handle("GET /api/community/posts", optionalSession(sessionSigningKey, http.HandlerFunc(listCommunityPostsHandler(database))))
-	mux.HandleFunc("GET /api/community/posts/{id}/replies", listCommunityRepliesHandler(database))
+	mux.Handle("GET /api/community/posts/{id}", optionalSession(sessionSigningKey, getCommunityPostHandler(database)))
+	mux.Handle("GET /api/community/posts/{id}/replies", optionalSession(sessionSigningKey, listCommunityRepliesHandler(database)))
 	mux.Handle("POST /api/community/posts/{id}/likes", requireSession(sessionSigningKey, toggleCommunityLikeHandler(database)))
 	mux.Handle("POST /api/community/posts/{id}/replies", requireSession(sessionSigningKey, addCommunityReplyHandler(database)))
+	mux.Handle("POST /api/community/replies/{id}/likes", requireSession(sessionSigningKey, toggleCommunityReplyLikeHandler(database)))
+	mux.Handle("GET /api/notifications", requireSession(sessionSigningKey, listCommunityNotificationsHandler(database)))
+	mux.Handle("POST /api/notifications/{id}/read", requireSession(sessionSigningKey, markCommunityNotificationReadHandler(database)))
 
 	server := &http.Server{
 		Addr:              ":" + port,
