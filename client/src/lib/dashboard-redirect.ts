@@ -10,9 +10,25 @@ export async function completeDashboardSignIn(stateFromUrl: string | null) {
     body: JSON.stringify({ state }),
     cache: 'no-store',
   });
-  const result = await response.json();
+
+  let result: Record<string, unknown> = {};
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === 'object' && !Array.isArray(body)) {
+      result = body as Record<string, unknown>;
+    }
+  } catch {
+    if (response.ok) {
+      throw new Error(`The server returned an empty or invalid response (${response.status}).`);
+    }
+  }
+
   if (!response.ok) {
-    throw new Error(result.error || `Could not start dashboard sign-in (${response.status}).`);
+    throw new Error(
+      typeof result.error === 'string'
+        ? result.error
+        : `Could not start dashboard sign-in (${response.status}; empty or invalid response).`,
+    );
   }
   if (typeof result.ticket !== 'string' || typeof result.state !== 'string') {
     throw new Error('The server returned an invalid dashboard ticket.');
