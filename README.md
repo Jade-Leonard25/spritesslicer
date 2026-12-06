@@ -2,7 +2,7 @@
 
 FrameSlice is a local-first browser studio for making 2D game assets. It combines sprite-sheet slicing, pixel drawing, frame animation, tile-map editing, and flat-background removal.
 
-The dashboard is built with Vue 3 and Vite. Image and map editing runs in the browser; Better Auth accounts are managed by the Astro site on Vercel, while projects and assets stay local to the browser.
+The dashboard is built with Vue 3 and Vite. Image and map editing runs in the browser; Better Auth accounts are managed by the Astro SSR site on Netlify, while projects and assets stay local to the browser.
 
 ## Workspaces
 
@@ -74,7 +74,7 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 - `.slc` slicer projects and `.slcmap` maps are JSON-based files saved where you choose. A project stores its source image in the project data.
 - Sprite drafts and the sprite palette are stored in this app’s local browser storage.
-- Better Auth manages sign-up and sign-in on the Vercel Astro site. The Netlify dashboard exchanges a short-lived, single-use ticket for an eight-hour signed token, keeps it in `sessionStorage`, and verifies it against Vercel before opening studio routes. This is a bearer token, not an HttpOnly cookie; keep the Vercel API secret private and the token lifetime short.
+- Better Auth manages sign-up and sign-in on the Astro SSR Netlify site. The separate Netlify dashboard exchanges a short-lived, single-use ticket for an eight-hour signed token, keeps it in `sessionStorage`, and verifies it against the Astro site before opening studio routes. The two sites use different `netlify.app` domains, so this is a bearer token, not a shared HttpOnly cookie; keep `DASHBOARD_SESSION_SECRET` private and the token lifetime short.
 - Display-name preferences, drafts, and editor state are stored locally. Image processing and exports happen on the device.
 - The app uses browser file pickers and downloads.
 
@@ -87,9 +87,9 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 ## Astro client
 
-`client/` is a separate Astro site containing the FrameSlice landing page, Better Auth sign-in, and product documentation.
+`client/` is a separate Astro SSR site containing the FrameSlice landing page, Better Auth sign-in, and product documentation.
 
-- **Landing page, authentication, and API:** [spritesslicer.vercel.app](https://spritesslicer.vercel.app/)
+- **Landing page, authentication, and API:** [sprite-slicer-tools.netlify.app](https://sprite-slicer-tools.netlify.app/)
 - **Dashboard:** [dashboard-spriteslicer.netlify.app](https://dashboard-spriteslicer.netlify.app/)
 
 ```sh
@@ -102,7 +102,9 @@ bun run preview
 
 The documentation page is available at `/documentation/`. Astro build output goes to `client/dist`; the app frontend uses the root `dist` directory.
 
-Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PUBLIC_SITE_URL`, `PUBLIC_DASHBOARD_URL`, and `DASHBOARD_SESSION_SECRET` in Vercel. `DASHBOARD_SESSION_SECRET` must be at least 32 characters. Apply `client/drizzle/0001_dashboard_ticket_exchange.sql` to Postgres before using dashboard sign-in. Netlify builds the root Vue app using `netlify.toml`; its `VITE_AUTH_URL` points to the Vercel site.
+Deploy the root Vue dashboard and `client/` Astro site as two separate Netlify sites. Use the repository root as the dashboard's base directory and `client/` as the Astro site's base directory so each site uses its own `netlify.toml`.
+
+The root `netlify.toml` points the dashboard at `https://sprite-slicer-tools.netlify.app`. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PUBLIC_SITE_URL`, `PUBLIC_DASHBOARD_URL`, and `DASHBOARD_SESSION_SECRET` on the Astro Netlify site. `PUBLIC_SITE_URL` must be `https://sprite-slicer-tools.netlify.app`; `PUBLIC_DASHBOARD_URL` must match the dashboard URL; and `DASHBOARD_SESSION_SECRET` must be at least 32 characters. Also set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` if Google sign-in is enabled, and add `${PUBLIC_SITE_URL}/api/auth/callback/google` as the Google OAuth authorized redirect URI. Apply `client/drizzle/0001_dashboard_ticket_exchange.sql` to the Postgres database before using dashboard sign-in.
 
 ## Project structure
 

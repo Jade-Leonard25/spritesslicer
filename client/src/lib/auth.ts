@@ -6,11 +6,7 @@ import { db } from '../db/db';
 
 const googleClientId = import.meta.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = import.meta.env.GOOGLE_CLIENT_SECRET;
-const baseURL =
-  process.env.PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : 'http://localhost:4321');
+const baseURL = process.env.PUBLIC_SITE_URL ?? 'http://localhost:4321';
 const dashboardUrl =
   process.env.PUBLIC_DASHBOARD_URL ?? 'https://dashboard-spriteslicer.netlify.app';
 
@@ -56,7 +52,6 @@ export const auth = betterAuth({
 
   trustedOrigins: [
     'http://localhost:4321',
-    'https://spritesslicer.vercel.app',
     new URL(dashboardUrl).origin,
     baseURL,
   ],

@@ -12,6 +12,7 @@ node_modules
 dist
 dist-ssr
 .vercel/
+.netlify/
 *.local
 .env
 # Editor directories and files

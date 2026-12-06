@@ -1,7 +1,14 @@
-const authUrl = (import.meta.env.VITE_AUTH_URL || "https://spritesslicer.vercel.app").replace(/\/+$/, "");
+const authUrl = import.meta.env.VITE_AUTH_URL?.replace(/\/+$/, "");
 const tokenKey = "frameslice.dashboard-token";
 const stateKey = "frameslice.dashboard-auth-state";
 const cacheDuration = 30_000;
+
+function getAuthUrl() {
+  if (!authUrl) {
+    throw new Error("VITE_AUTH_URL must point to the Astro authentication site.");
+  }
+  return authUrl;
+}
 
 let cachedUser = null;
 let cachedAt = 0;
@@ -28,7 +35,7 @@ export async function getDashboardSession(force = false) {
   }
 
   sessionRequest = (async () => {
-    const response = await fetch(`${authUrl}/api/dashboard-session`, {
+    const response = await fetch(`${getAuthUrl()}/api/dashboard-session`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -71,7 +78,7 @@ export async function exchangeDashboardTicket(ticket, state) {
     throw new Error("The sign-in state did not match. Please sign in again.");
   }
 
-  const response = await fetch(`${authUrl}/api/dashboard-ticket/exchange`, {
+  const response = await fetch(`${getAuthUrl()}/api/dashboard-ticket/exchange`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ticket, state }),
@@ -99,5 +106,5 @@ export async function exchangeDashboardTicket(ticket, state) {
 export function beginDashboardSignIn(route = "login") {
   const state = crypto.randomUUID();
   sessionStorage.setItem(stateKey, state);
-  window.location.assign(`${authUrl}/${route}/?state=${encodeURIComponent(state)}`);
+  window.location.assign(`${getAuthUrl()}/${route}/?state=${encodeURIComponent(state)}`);
 }
