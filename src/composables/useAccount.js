@@ -1,6 +1,6 @@
 import {
   beginDashboardSignIn,
-  clearDashboardSession,
+  signOutDashboard,
 } from "../lib/dashboardSession.js";
 
 export function useAccount({
@@ -18,7 +18,11 @@ export function useAccount({
   }
 
   async function signOut() {
-    clearDashboardSession();
+    try {
+      await signOutDashboard();
+    } catch (error) {
+      notify(`Signed out locally, but server sign-out failed: ${error.message}`);
+    }
     user.value = null;
     await router.push({ name: "login" });
   }

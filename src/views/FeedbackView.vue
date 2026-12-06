@@ -5,13 +5,13 @@ import Button from "../components/ui/Button.vue";
 import {
   beginDashboardSignIn,
   getDashboardAccessToken,
-  getDashboardApiUrl,
   getDashboardSession,
+  getProcessApiUrl,
 } from "../lib/dashboardSession.js";
 
 const router = useRouter();
 const route = useRoute();
-const apiUrl = getDashboardApiUrl();
+const apiUrl = getProcessApiUrl();
 const user = ref(null);
 const validProblemTypes = new Set(["bug", "crash", "account", "question", "idea", "other"]);
 const requestedProblemType = route.query.type;
@@ -56,6 +56,7 @@ async function submitFeedback() {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
+      credentials: "include",
       body: JSON.stringify({
         username: user.value.name,
         email: user.value.email,

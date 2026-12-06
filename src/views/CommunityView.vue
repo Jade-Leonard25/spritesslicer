@@ -9,13 +9,14 @@ import {
   beginDashboardSignIn,
   clearDashboardSession,
   getDashboardAccessToken,
-  getDashboardApiUrl,
   getDashboardSession,
+  getProcessApiUrl,
+  signOutDashboard,
 } from "../lib/dashboardSession.js";
 
 const route = useRoute();
 const router = useRouter();
-const apiUrl = getDashboardApiUrl();
+const apiUrl = getProcessApiUrl();
 const user = ref(null);
 const posts = ref([]);
 const replies = ref([]);
@@ -128,7 +129,11 @@ async function loadCommunity() {
 
 function fetchPosts(token) {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  return fetch(`${apiUrl}/api/community/posts`, { headers, cache: "no-store" });
+  return fetch(`${apiUrl}/api/community/posts`, {
+    headers,
+    credentials: "include",
+    cache: "no-store",
+  });
 }
 
 function signIn() {
@@ -139,6 +144,7 @@ async function loadPost(postID) {
   const token = getDashboardAccessToken();
   const response = await fetch(`${apiUrl}/api/community/posts/${encodeURIComponent(postID)}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: "include",
     cache: "no-store",
   });
   const result = await response.json().catch(() => ({}));
@@ -166,6 +172,7 @@ async function loadNotifications() {
   try {
     const response = await fetch(`${apiUrl}/api/notifications`, {
       headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
       cache: "no-store",
     });
     const result = await response.json().catch(() => ({}));
@@ -212,13 +219,19 @@ function toggleAccountMenu() {
   accountMenuOpen.value = !accountMenuOpen.value;
 }
 
-function signOut() {
-  clearDashboardSession();
+async function signOut() {
+  try {
+    await signOutDashboard();
+    sessionNotice.value = "You are signed out. Sign in to like, reply, and receive notifications.";
+  } catch (signOutError) {
+    sessionNotice.value = signOutError instanceof Error
+      ? `Signed out on this device, but server sign-out failed: ${signOutError.message}`
+      : "Signed out on this device, but server sign-out failed.";
+  }
   user.value = null;
   notifications.value = [];
   unreadNotificationCount.value = 0;
   accountMenuOpen.value = false;
-  sessionNotice.value = "You are signed out. Sign in to like, reply, and receive notifications.";
 }
 
 function markNotificationRead(notification) {
@@ -231,6 +244,7 @@ function markNotificationRead(notification) {
       const response = await fetch(`${apiUrl}/api/notifications/${notification.id}/read`, {
         method: "POST",
         headers: { Authorization: `Bearer ${getDashboardAccessToken()}` },
+        credentials: "include",
         cache: "no-store",
       });
       if (!response.ok) {
@@ -296,6 +310,7 @@ async function toggleLike(post) {
     const response = await fetch(`${apiUrl}/api/community/posts/${post.id}/likes`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
       cache: "no-store",
     });
     const result = await response.json().catch(() => ({}));
@@ -336,6 +351,7 @@ async function toggleReplies(post) {
     const token = getDashboardAccessToken();
     const response = await fetch(`${apiUrl}/api/community/posts/${post.id}/replies`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",
       cache: "no-store",
     });
     const result = await response.json();
@@ -367,6 +383,7 @@ async function toggleReplyLike(reply) {
     const response = await fetch(`${apiUrl}/api/community/replies/${reply.id}/likes`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
       cache: "no-store",
     });
     const result = await response.json().catch(() => ({}));
@@ -405,13 +422,17 @@ async function sendReply(post, draft = replyDraft.value, parentReplyID = "") {
   sendingReply.value = true;
   error.value = "";
   try {
-    const response = await fetch(`${apiUrl}/api/community/posts/${post.id}/replies`, {
+    const endpoint = parentReplyID
+      ? `${apiUrl}/api/community/replies/${parentReplyID}/replies`
+      : `${apiUrl}/api/community/posts/${post.id}/replies`;
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ message, parent_reply_id: parentReplyID || undefined }),
+      credentials: "include",
+      body: JSON.stringify({ message }),
       cache: "no-store",
     });
     const result = await response.json();

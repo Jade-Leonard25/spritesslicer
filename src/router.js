@@ -5,7 +5,11 @@ import Feedback from "./views/FeedbackView.vue";
 import LoginView from "./views/LoginView.vue";
 import RegisterView from "./views/RegisterView.vue";
 import StudioView from "./views/StudioView.vue";
-import { exchangeDashboardTicket } from "./lib/dashboardSession.js";
+import {
+  completeSocialAuthHandoff,
+  consumeDashboardReturnTo,
+  getDashboardSession,
+} from "./lib/dashboardSession.js";
 
 const workspacePaths = new Set([
   "/studio/slicer",
@@ -79,14 +83,15 @@ router.afterEach((to) => {
 router.beforeEach(async (to) => {
   if (to.name === "auth-callback") {
     try {
-      const ticket = to.query.ticket;
-      const state = to.query.state;
-      if (typeof ticket !== "string" || typeof state !== "string") {
-        throw new Error("The sign-in return is missing its ticket or state.");
+      if (typeof to.query.error === "string") {
+        throw new Error(`Social sign-in failed: ${to.query.error}`);
       }
-      await exchangeDashboardTicket(ticket, state);
-      const returnTo = sessionStorage.getItem("frameslice.dashboard-return-to");
-      sessionStorage.removeItem("frameslice.dashboard-return-to");
+      if (typeof to.query.handoff === "string") {
+        await completeSocialAuthHandoff(to.query.handoff);
+      }
+      const user = await getDashboardSession(true);
+      if (!user) throw new Error("The new session could not be verified.");
+      const returnTo = consumeDashboardReturnTo();
       const allowedReturnTo =
         typeof returnTo === "string" &&
         (workspacePaths.has(returnTo) ||

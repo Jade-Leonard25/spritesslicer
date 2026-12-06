@@ -2,7 +2,7 @@
 
 FrameSlice is a local-first browser studio for making 2D game assets. It combines sprite-sheet slicing, pixel drawing, frame animation, tile-map editing, and flat-background removal.
 
-The app is built with Vue 3 and Vite. Image and map editing runs in the browser, public community pages are available at `/community`, and Vue views handle sign-in and registration. The Go API manages accounts and sessions. Projects and assets stay local to the browser.
+The app is built with Vue 3 and Vite. Image and map editing runs in the browser, public community pages are available at `/community`, and Vue views handle sign-in and registration through Better Auth on the Hono Worker. Projects and assets stay local to the browser.
 
 ## Workspaces
 
@@ -36,7 +36,7 @@ bun run dev
 
 Vite serves the app at `http://localhost:1420`.
 
-For local sign-in and feedback, copy `.env.example` to `.env` at the repository root and set `VITE_API_URL=http://localhost:8080`. Configure `DATABASE_URL`, `SESSION_SIGNING_KEY`, local CORS origins, and any OAuth credentials in `server/.env`. Run the Go API (`cd server && go run .`) alongside the dashboard (`bun run dev`). The dashboard uses port 1420 and the API uses port 8080. Google and GitHub OAuth callback URLs must be registered with their providers as `http://localhost:8080/api/auth/google/callback` and `http://localhost:8080/api/auth/github/callback`.
+For local sign-in and community features, copy `process-server/.dev.vars.example` to `process-server/.dev.vars`, set a random `BETTER_AUTH_SECRET` of at least 32 characters, and configure OAuth credentials if testing Google or GitHub sign-in. Copy `.env.example` to `.env` at the repository root and set `VITE_PROCESS_API_URL=http://localhost:8787`. Run the Hono Worker (`cd process-server && bun run db:migrate:local && bun run dev`) and dashboard (`bun run dev`) in separate terminals. The dashboard uses port 1420 and Hono uses port 8787. Register Google and GitHub OAuth callbacks with their providers as `http://localhost:8787/api/auth/callback/google` and `http://localhost:8787/api/auth/callback/github`.
 
 ### Build
 
@@ -77,7 +77,8 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 - `.slc` slicer projects and `.slcmap` maps are JSON-based files saved where you choose. A project stores its source image in the project data.
 - Sprite drafts and the sprite palette are stored in this app’s local browser storage.
-- The Go API manages email/password, Google, and GitHub sign-in. The Vue app exchanges a short-lived, single-use ticket for an eight-hour signed session token stored in a browser cookie. The Go API verifies the signature without querying Neon for routine session checks. The browser-readable token cannot be revoked early; signing out clears it locally. Existing scrypt password hashes remain compatible, so current email/password accounts continue to work.
+- Better Auth on the Hono Worker manages email/password, Google, and GitHub sign-in. Auth users and sessions are stored in D1; the Vue app keeps its bearer token in session storage. OAuth uses a short-lived, single-use handoff code so the flow works across the dashboard and Worker domains. Existing Go accounts are not migrated and must register again. The existing Neon database and its data are left untouched.
+- The Hono API and Drizzle/D1 manage feedback reports, community posts, comments, nested replies, likes, and notifications. Existing community records in Neon are not automatically copied to D1.
 - Community posts are publicly readable; submitting reports, liking posts, and replying require sign-in. Account email addresses are kept private and are not included in community responses.
 - Display-name preferences, drafts, and editor state are stored locally. Image processing and exports happen on the device.
 - The app uses browser file pickers and downloads.
@@ -93,12 +94,12 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 The community is the public entry page and uses history-based routes so `/community`, `/login`, and `/register` load directly. The root Netlify configuration rewrites those paths to the Vue app. The community route is indexable; account, auth, feedback, and studio routes are marked `noindex`.
 
-Deploy the Vue app from the repository root and `server/` to Render. Set `DATABASE_URL`, `SESSION_SIGNING_KEY` (at least 32 random bytes), `PUBLIC_API_URL`, `PUBLIC_DASHBOARD_URL`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET` on the Go service. Register the Google and GitHub callback URIs using `<PUBLIC_API_URL>/api/auth/google/callback` and `<PUBLIC_API_URL>/api/auth/github/callback`. Set `VITE_API_URL=<PUBLIC_API_URL>` for the Vue deployment. Go automatically migrates the auth tables at startup.
+Deploy the Hono API from `process-server/` to Cloudflare Workers and bind its D1 database. Configure `BETTER_AUTH_SECRET` and any enabled Google/GitHub credentials as Worker secrets; `BETTER_AUTH_URL` and `CORS_ALLOWED_ORIGINS` are in `process-server/wrangler.jsonc`. Register OAuth callbacks as `<Worker URL>/api/auth/callback/google` and `<Worker URL>/api/auth/callback/github`. Apply D1 migrations with Wrangler. Set `VITE_PROCESS_API_URL=<Worker URL>` in the Vue deployment.
 
 ## Project structure
 
 ```text
 src/                  Vue application, views, and editing workspaces
 src/views/            Studio, community, feedback, and auth route pages
-server/               Go API for auth, community, and feedback
+process-server/       Hono/Cloudflare Workers API with Drizzle and D1
 ```

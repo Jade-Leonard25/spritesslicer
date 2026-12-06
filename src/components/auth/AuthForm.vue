@@ -25,16 +25,13 @@ async function submit() {
   busy.value = true;
   error.value = "";
   try {
-    const result = await submitDashboardCredentials(
+    await submitDashboardCredentials(
       props.mode,
       isRegister
         ? { name: name.value.trim(), email: email.value.trim(), password: password.value }
         : { email: email.value.trim(), password: password.value },
     );
-    await router.push({
-      name: "auth-callback",
-      query: { ticket: result.ticket, state: result.state },
-    });
+    await router.push({ name: "auth-callback" });
   } catch (submitError) {
     error.value = submitError instanceof Error ? submitError.message : "Could not sign in.";
   } finally {
