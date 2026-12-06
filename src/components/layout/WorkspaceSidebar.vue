@@ -9,10 +9,10 @@ defineProps({
   collapsed: Boolean,
   workspaces: { type: Array, required: true },
   workspace: { type: String, required: true },
-  user: { type: Object, required: true },
+  user: { type: Object, default: null },
 });
 
-const emit = defineEmits(["switch", "new-project", "open-project", "sign-out", "settings", "change-profile"]);
+const emit = defineEmits(["switch", "new-project", "open-project", "sign-in", "sign-out", "settings", "change-profile", "community"]);
 const accountMenuOpen = ref(false);
 const accountMenuRoot = ref(null);
 
@@ -48,6 +48,14 @@ onUnmounted(() => document.removeEventListener("pointerdown", closeAccountMenuOn
       <span v-if="!collapsed">{{ item.label }}</span>
       <span v-if="!collapsed && workspace === item.id" class="nav-dot"></span>
     </Button>
+    <Button
+      class="nav-item"
+      :title="collapsed ? 'Community' : ''"
+      @click="emit('community')"
+    >
+      <span class="nav-icon">◎</span>
+      <span v-if="!collapsed">Community</span>
+    </Button>
     <template v-if="!collapsed">
       <div class="sidebar-divider"></div>
       <div class="section-label">PROJECT</div>
@@ -61,35 +69,48 @@ onUnmounted(() => document.removeEventListener("pointerdown", closeAccountMenuOn
     <div class="sidebar-spacer"></div>
     <div v-if="!collapsed" class="offline-card"><span>●</span><div><strong>All files stay local</strong><small>No cloud processing</small></div></div>
     <div ref="accountMenuRoot" class="account-menu-wrap" @keydown.esc.stop="accountMenuOpen = false">
-      <Button
-        class="account-row account-trigger"
-        :class="{ compact: collapsed, selected: accountMenuOpen }"
-        :title="collapsed ? `${user.name} account menu` : ''"
-        :aria-label="`${user.name} account menu`"
-        aria-haspopup="menu"
-        :aria-expanded="accountMenuOpen"
-        @click="accountMenuOpen = !accountMenuOpen"
-      >
-        <span class="avatar">{{ user.name.slice(0, 1).toUpperCase() }}</span>
-        <span v-if="!collapsed" class="account-copy"><strong>{{ user.name }}</strong><small>Local account</small></span>
-        <component :is="accountMenuOpen ? ChevronDown : ChevronUp" v-if="!collapsed" :size="14" aria-hidden="true" />
-      </Button>
-      <div v-if="accountMenuOpen" class="account-menu" role="menu" aria-label="Account menu">
-        <div class="account-menu-details">
-          <strong>{{ user.name }}</strong>
-          <small>{{ user.email }}</small>
+      <template v-if="user">
+        <Button
+          class="account-row account-trigger"
+          :class="{ compact: collapsed, selected: accountMenuOpen }"
+          :title="collapsed ? `${user.name} account menu` : ''"
+          :aria-label="`${user.name} account menu`"
+          aria-haspopup="menu"
+          :aria-expanded="accountMenuOpen"
+          @click="accountMenuOpen = !accountMenuOpen"
+        >
+          <span class="avatar">{{ user.name.slice(0, 1).toUpperCase() }}</span>
+          <span v-if="!collapsed" class="account-copy"><strong>{{ user.name }}</strong><small>Local account</small></span>
+          <component :is="accountMenuOpen ? ChevronDown : ChevronUp" v-if="!collapsed" :size="14" aria-hidden="true" />
+        </Button>
+        <div v-if="accountMenuOpen" class="account-menu" role="menu" aria-label="Account menu">
+          <div class="account-menu-details">
+            <strong>{{ user.name }}</strong>
+            <small>{{ user.email }}</small>
+          </div>
+          <Button class="account-menu-action" role="menuitem" @click="selectAccountAction('settings')">
+            <Settings :size="14" aria-hidden="true" />Settings
+          </Button>
+          <Button class="account-menu-action" role="menuitem" @click="selectAccountAction('change-profile')">
+            <UserRoundPen :size="14" aria-hidden="true" />Change profile
+          </Button>
+          <div class="account-menu-divider"></div>
+          <Button class="account-menu-action signout-action" role="menuitem" @click="selectAccountAction('sign-out')">
+            <LogOut :size="14" aria-hidden="true" />Sign out
+          </Button>
         </div>
-        <Button class="account-menu-action" role="menuitem" @click="selectAccountAction('settings')">
-          <Settings :size="14" aria-hidden="true" />Settings
-        </Button>
-        <Button class="account-menu-action" role="menuitem" @click="selectAccountAction('change-profile')">
-          <UserRoundPen :size="14" aria-hidden="true" />Change profile
-        </Button>
-        <div class="account-menu-divider"></div>
-        <Button class="account-menu-action signout-action" role="menuitem" @click="selectAccountAction('sign-out')">
-          <LogOut :size="14" aria-hidden="true" />Sign out
-        </Button>
-      </div>
+      </template>
+      <Button
+        v-else
+        class="account-row account-trigger"
+        :class="{ compact: collapsed }"
+        :title="collapsed ? 'Sign in (optional)' : ''"
+        aria-label="Sign in (optional)"
+        @click="emit('sign-in')"
+      >
+        <span class="avatar">+</span>
+        <span v-if="!collapsed" class="account-copy"><strong>Sign in</strong><small>Optional account</small></span>
+      </Button>
     </div>
   </Sidebar>
 </template>

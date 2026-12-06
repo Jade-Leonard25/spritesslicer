@@ -1,4 +1,7 @@
-import { clearDashboardSession } from "../lib/dashboardSession.js";
+import {
+  beginDashboardSignIn,
+  clearDashboardSession,
+} from "../lib/dashboardSession.js";
 
 export function useAccount({
   profileName,
@@ -10,10 +13,14 @@ export function useAccount({
   router,
   notify,
 }) {
-  function signOut() {
+  function signIn() {
+    beginDashboardSignIn("login", router.currentRoute.value.fullPath || "/studio/slicer");
+  }
+
+  async function signOut() {
     clearDashboardSession();
     user.value = null;
-    void router.push({ name: "login" });
+    await router.push({ name: "login" });
   }
 
   function openProfileEditor() {
@@ -58,6 +65,7 @@ export function useAccount({
   }
 
   return {
+    signIn,
     signOut,
     openProfileEditor,
     closeProfileEditor,

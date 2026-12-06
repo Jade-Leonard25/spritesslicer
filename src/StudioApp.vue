@@ -1,5 +1,6 @@
 <script setup>
 import { defineAsyncComponent } from "vue";
+import { useRouter } from "vue-router";
 import "./app.css";
 import Button from "./components/ui/Button.vue";
 import Dialog from "./components/ui/Dialog.vue";
@@ -18,6 +19,15 @@ import SpriteToolsPanel from "./components/workspaces/sprite/SpriteToolsPanel.vu
 import { useStudio } from "./composables/useStudio.js";
 
 const GameEngineEditor = defineAsyncComponent(() => import("./gameEngine/Main.vue"));
+const router = useRouter();
+
+function openFeedback() {
+  router.push({ name: "feedback" });
+}
+
+function openCommunity() {
+  router.push({ name: "community" });
+}
 
 const {
   activeMapTiles,
@@ -107,8 +117,6 @@ const {
   resizeMap,
   resizeSprite,
   runMenuAction,
-  saveAs,
-  saveCurrent,
   saveAnimationAsset,
   saveMap,
   saveProfile,
@@ -117,11 +125,13 @@ const {
   selectMapTileset,
   selectedTileset,
   selectedTilesetId,
+  sessionReady,
   setGuideCount,
   setGuideCountValue,
   settingsDialogOpen,
   showAppSettings,
   sidebarCollapsed,
+  signIn,
   signOut,
   slicePreviews,
   slicerCanvas,
@@ -164,7 +174,7 @@ const {
 </script>
 
 <template>
-  <div v-if="!user" class="session-loading">Verifying dashboard session…</div>
+  <div v-if="!sessionReady" class="session-loading">Verifying dashboard session…</div>
   <div v-else class="app-shell" @click.self="closeMenu">
     <input ref="imagePicker" class="hidden-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" />
     <input ref="projectPicker" class="hidden-input" type="file" accept=".slc,application/json" />
@@ -179,9 +189,11 @@ const {
       @switch="switchWorkspace"
       @new-project="newProject"
       @open-project="openProject"
+      @sign-in="signIn"
       @sign-out="signOut"
       @settings="showAppSettings"
       @change-profile="openProfileEditor"
+      @community="openCommunity"
     />
     <PanelResizeHandle
       v-if="!sidebarCollapsed"
@@ -200,14 +212,11 @@ const {
         :sidebar-collapsed="sidebarCollapsed"
         :active-menu="activeMenu"
         :workspace-name="workspaceName"
-        :project-name="project.name"
         :show-jpg-export="workspace === 'slicer'"
         @toggle-sidebar="toggleSidebar"
         @toggle-menu="toggleMenu"
         @run-menu="runMenuAction"
-        @update:project-name="project.name = $event"
-        @save="saveCurrent"
-        @save-as="saveAs"
+        @feedback="openFeedback"
       />
 
       <section v-if="workspace === 'slicer'" class="workspace">
@@ -459,7 +468,7 @@ const {
       </section>
 
       <section v-else-if="workspace === 'game-engine'" class="workspace game-engine-workspace">
-        <GameEngineEditor />
+        <GameEngineEditor @feedback="openFeedback" />
       </section>
 
       <section v-else class="workspace bg-workspace">

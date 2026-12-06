@@ -5,7 +5,6 @@ defineProps({
   sidebarCollapsed: Boolean,
   activeMenu: String,
   workspaceName: String,
-  projectName: String,
   showJpgExport: Boolean,
 });
 
@@ -13,9 +12,7 @@ defineEmits([
   "toggle-sidebar",
   "toggle-menu",
   "run-menu",
-  "update:project-name",
-  "save",
-  "save-as",
+  "feedback",
 ]);
 </script>
 
@@ -44,11 +41,6 @@ defineEmits([
     </div>
     <div class="workspace-title"><small>WORKSPACE</small><strong>{{ workspaceName }}</strong></div>
     <div class="topbar-spacer"></div>
-    <div class="project-chip">
-      <span>Project</span>
-      <input :value="projectName" aria-label="Project name" @input="$emit('update:project-name', $event.target.value)" />
-    </div>
-    <Button class="btn primary top-save" @click="$emit('save')">Save</Button>
-    <Button class="btn top-save-as" @click="$emit('save-as')">Save as</Button>
+    <Button class="btn feedback-trigger" @click="$emit('feedback')">Feedback</Button>
   </header>
 </template>

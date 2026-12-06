@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -15,6 +14,9 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/github"
+	"golang.org/x/oauth2/google"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -35,14 +37,32 @@ func run() error {
 		return errors.New("DATABASE_URL is required")
 	}
 
-	sessionSecret := os.Getenv("DASHBOARD_SESSION_SECRET")
-	if len(sessionSecret) < 32 {
-		return errors.New("DASHBOARD_SESSION_SECRET must match Astro and be at least 32 characters")
-	}
-
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
 		port = "8080"
+	}
+
+	apiBaseURL := strings.TrimSpace(os.Getenv("PUBLIC_API_URL"))
+	if apiBaseURL == "" {
+		apiBaseURL = "http://localhost:" + port
+	}
+	apiBaseURL, err := normalizeOrigin(apiBaseURL)
+	if err != nil {
+		return fmt.Errorf("invalid PUBLIC_API_URL: %w", err)
+	}
+
+	dashboardURL := strings.TrimSpace(os.Getenv("PUBLIC_DASHBOARD_URL"))
+	if dashboardURL == "" {
+		dashboardURL = "https://dashboard-spriteslicer.netlify.app"
+	}
+	dashboardURL, err = normalizeOrigin(dashboardURL)
+	if err != nil {
+		return fmt.Errorf("invalid PUBLIC_DASHBOARD_URL: %w", err)
+	}
+
+	sessionSigningKey := []byte(strings.TrimSpace(os.Getenv("SESSION_SIGNING_KEY")))
+	if len(sessionSigningKey) < 32 {
+		return errors.New("SESSION_SIGNING_KEY must contain at least 32 bytes")
 	}
 
 	allowedOrigins, err := parseAllowedOrigins(os.Getenv("CORS_ALLOWED_ORIGINS"))
@@ -51,7 +71,7 @@ func run() error {
 	}
 
 	database, err := gorm.Open(postgres.Open(databaseURL), &gorm.Config{
-		NamingStrategy: betterAuthNamingStrategy{},
+		NamingStrategy: authNamingStrategy{},
 	})
 	if err != nil {
 		return fmt.Errorf("connect to PostgreSQL: %w", err)
@@ -61,19 +81,65 @@ func run() error {
 		return fmt.Errorf("get PostgreSQL connection: %w", err)
 	}
 	defer sqlDB.Close()
+	sqlDB.SetMaxIdleConns(1)
 
 	pingCtx, cancelPing := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelPing()
 	if err := sqlDB.PingContext(pingCtx); err != nil {
 		return fmt.Errorf("ping PostgreSQL: %w", err)
 	}
-	if err := database.AutoMigrate(&AuthUser{}, &AuthSession{}, &AuthAccount{}, &AuthVerification{}); err != nil {
-		return fmt.Errorf("auto-migrate Better Auth tables: %w", err)
+	if err := database.AutoMigrate(
+		&AuthUser{},
+		&AuthAccount{},
+		&AuthVerification{},
+		&DashboardTicket{},
+		&OAuthState{},
+		&CommunityPost{},
+		&CommunityReply{},
+		&CommunityLike{},
+	); err != nil {
+		return fmt.Errorf("auto-migrate auth tables: %w", err)
+	}
+	sqlDB.SetMaxIdleConns(0)
+
+	auth := &authService{
+		database:          database,
+		dashboardURL:      dashboardURL,
+		sessionSigningKey: sessionSigningKey,
+		google: &oauth2.Config{
+			ClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
+			ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+			RedirectURL:  apiBaseURL + "/api/auth/google/callback",
+			Scopes:       []string{"openid", "email", "profile"},
+			Endpoint:     google.Endpoint,
+		},
+		github: &oauth2.Config{
+			ClientID:     os.Getenv("GITHUB_CLIENT_ID"),
+			ClientSecret: os.Getenv("GITHUB_CLIENT_SECRET"),
+			RedirectURL:  apiBaseURL + "/api/auth/github/callback",
+			Scopes:       []string{"read:user", "user:email"},
+			Endpoint:     github.Endpoint,
+		},
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", healthHandler(sqlDB))
-	mux.Handle("GET /api/me", requireDashboardAuth([]byte(sessionSecret), http.HandlerFunc(currentUserHandler)))
+	mux.HandleFunc("GET /healthz", healthHandler())
+	mux.HandleFunc("GET /api/auth/providers", auth.authProviders)
+	mux.HandleFunc("POST /api/auth/signup", auth.signUp)
+	mux.HandleFunc("POST /api/auth/signin", auth.signIn)
+	mux.HandleFunc("GET /api/auth/google/start", auth.startGoogleSignIn)
+	mux.HandleFunc("GET /api/auth/google/callback", auth.googleCallback)
+	mux.HandleFunc("GET /api/auth/github/start", auth.startGitHubSignIn)
+	mux.HandleFunc("GET /api/auth/github/callback", auth.githubCallback)
+	mux.HandleFunc("POST /api/auth/ticket/exchange", auth.exchangeTicket)
+	mux.Handle("GET /api/me", requireSession(sessionSigningKey, http.HandlerFunc(currentUserHandler)))
+	feedbackEndpoint := requireSession(sessionSigningKey, feedbackHandler(database))
+	mux.Handle("POST /feedback", feedbackEndpoint)
+	mux.Handle("POST /api/feedback", feedbackEndpoint)
+	mux.Handle("GET /api/community/posts", optionalSession(sessionSigningKey, http.HandlerFunc(listCommunityPostsHandler(database))))
+	mux.HandleFunc("GET /api/community/posts/{id}/replies", listCommunityRepliesHandler(database))
+	mux.Handle("POST /api/community/posts/{id}/likes", requireSession(sessionSigningKey, toggleCommunityLikeHandler(database)))
+	mux.Handle("POST /api/community/posts/{id}/replies", requireSession(sessionSigningKey, addCommunityReplyHandler(database)))
 
 	server := &http.Server{
 		Addr:              ":" + port,
@@ -149,20 +215,20 @@ func corsMiddleware(allowedOrigins map[string]struct{}, next http.Handler) http.
 		origin := r.Header.Get("Origin")
 		if origin != "" {
 			normalized, err := normalizeOrigin(origin)
-			if err != nil {
+			_, allowed := allowedOrigins[normalized]
+			isOAuthCallback := r.Method == http.MethodGet && r.URL.Path == "/api/auth/google/callback"
+			if (err != nil || !allowed) && !isOAuthCallback {
 				writeJSON(w, http.StatusForbidden, map[string]string{"error": "origin is not allowed"})
 				return
 			}
-			if _, allowed := allowedOrigins[normalized]; !allowed {
-				writeJSON(w, http.StatusForbidden, map[string]string{"error": "origin is not allowed"})
-				return
+			if err == nil && allowed {
+				w.Header().Set("Access-Control-Allow-Origin", normalized)
+				w.Header().Set("Vary", "Origin")
 			}
-			w.Header().Set("Access-Control-Allow-Origin", normalized)
-			w.Header().Set("Vary", "Origin")
 		}
 
 		if r.Method == http.MethodOptions {
-			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
@@ -173,34 +239,8 @@ func corsMiddleware(allowedOrigins map[string]struct{}, next http.Handler) http.
 	})
 }
 
-func healthHandler(database interface {
-	PingContext(context.Context) error
-}) http.HandlerFunc {
+func healthHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-		if err := database.PingContext(ctx); err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
-			return
-		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-	}
-}
-
-func currentUserHandler(w http.ResponseWriter, r *http.Request) {
-	claims, ok := dashboardClaimsFromContext(r.Context())
-	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "authentication required"})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]dashboardClaims{"user": claims})
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(body); err != nil {
-		log.Printf("write JSON response: %v", err)
 	}
 }

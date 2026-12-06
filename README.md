@@ -2,7 +2,7 @@
 
 FrameSlice is a local-first browser studio for making 2D game assets. It combines sprite-sheet slicing, pixel drawing, frame animation, tile-map editing, and flat-background removal.
 
-The dashboard is built with Vue 3 and Vite. Image and map editing runs in the browser; Better Auth accounts are managed by the Astro SSR site on Netlify, while projects and assets stay local to the browser.
+The app is built with Vue 3 and Vite. Image and map editing runs in the browser, public community pages are available at `/community`, and Vue views handle sign-in and registration. The Go API manages accounts and sessions. Projects and assets stay local to the browser.
 
 ## Workspaces
 
@@ -11,6 +11,7 @@ The dashboard is built with Vue 3 and Vite. Image and map editing runs in the br
 - **Sprite animator** — Animate included slicer frames, reorder them, preview playback, set frame duration, and export a horizontal PNG spritesheet.
 - **Map creator** — Build top-down maps from image tile atlases. Paint, erase, fill, and sample tiles across layers; add, select, hide, or delete layers; preview the result in a read-only isometric view; save the map or export it as PNG.
 - **Background remover** — Remove a flat background connected to the image edges, adjust color tolerance and alpha cutoff, optionally trim dark fringe, and export a transparent PNG.
+- **2D Game Engine** — Build and preview scenes in a familiar editor workflow. No account is required to use any workspace.
 
 ### Image limits
 
@@ -34,6 +35,8 @@ bun run dev
 ```
 
 Vite serves the app at `http://localhost:1420`.
+
+For local sign-in and feedback, copy `.env.example` to `.env` at the repository root and set `VITE_API_URL=http://localhost:8080`. Configure `DATABASE_URL`, `SESSION_SIGNING_KEY`, local CORS origins, and any OAuth credentials in `server/.env`. Run the Go API (`cd server && go run .`) alongside the dashboard (`bun run dev`). The dashboard uses port 1420 and the API uses port 8080. Google and GitHub OAuth callback URLs must be registered with their providers as `http://localhost:8080/api/auth/google/callback` and `http://localhost:8080/api/auth/github/callback`.
 
 ### Build
 
@@ -74,7 +77,8 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 - `.slc` slicer projects and `.slcmap` maps are JSON-based files saved where you choose. A project stores its source image in the project data.
 - Sprite drafts and the sprite palette are stored in this app’s local browser storage.
-- Better Auth manages sign-up and sign-in on the Astro SSR Netlify site. The separate Netlify dashboard exchanges a short-lived, single-use ticket for an eight-hour signed token, keeps it in `sessionStorage`, and verifies it against the Astro site before opening studio routes. The two sites use different `netlify.app` domains, so this is a bearer token, not a shared HttpOnly cookie; keep `DASHBOARD_SESSION_SECRET` private and the token lifetime short.
+- The Go API manages email/password, Google, and GitHub sign-in. The Vue app exchanges a short-lived, single-use ticket for an eight-hour signed session token stored in a browser cookie. The Go API verifies the signature without querying Neon for routine session checks. The browser-readable token cannot be revoked early; signing out clears it locally. Existing scrypt password hashes remain compatible, so current email/password accounts continue to work.
+- Community posts are publicly readable; submitting reports, liking posts, and replying require sign-in. Account email addresses are kept private and are not included in community responses.
 - Display-name preferences, drafts, and editor state are stored locally. Image processing and exports happen on the device.
 - The app uses browser file pickers and downloads.
 
@@ -85,31 +89,16 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 - **Scroll wheel** — Zoom the active canvas.
 - **Middle mouse drag** — Pan a canvas.
 
-## Astro client
+## Community and deployment
 
-`client/` is a separate Astro SSR site containing the FrameSlice landing page, Better Auth sign-in, and product documentation.
+The community is the public entry page and uses history-based routes so `/community`, `/login`, and `/register` load directly. The root Netlify configuration rewrites those paths to the Vue app. The community route is indexable; account, auth, feedback, and studio routes are marked `noindex`.
 
-- **Landing page, authentication, and API:** [sprite-slicer-tools.netlify.app](https://sprite-slicer-tools.netlify.app/)
-- **Dashboard:** [dashboard-spriteslicer.netlify.app](https://dashboard-spriteslicer.netlify.app/)
-
-```sh
-cd client
-bun install
-bun run dev
-bun run build
-bun run preview
-```
-
-The documentation page is available at `/documentation/`. Astro build output goes to `client/dist`; the app frontend uses the root `dist` directory.
-
-Deploy the root Vue dashboard and `client/` Astro site as two separate Netlify sites. Use the repository root as the dashboard's base directory and `client/` as the Astro site's base directory so each site uses its own `netlify.toml`.
-
-The root `netlify.toml` points the dashboard at `https://sprite-slicer-tools.netlify.app`. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PUBLIC_SITE_URL`, `PUBLIC_DASHBOARD_URL`, and `DASHBOARD_SESSION_SECRET` on the Astro Netlify site. `PUBLIC_SITE_URL` must be `https://sprite-slicer-tools.netlify.app`; `PUBLIC_DASHBOARD_URL` must match the dashboard URL; and `DASHBOARD_SESSION_SECRET` must be at least 32 characters. Also set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` if Google sign-in is enabled, and add `${PUBLIC_SITE_URL}/api/auth/callback/google` as the Google OAuth authorized redirect URI. Apply `client/drizzle/0001_dashboard_ticket_exchange.sql` to the Postgres database before using dashboard sign-in.
+Deploy the Vue app from the repository root and `server/` to Render. Set `DATABASE_URL`, `SESSION_SIGNING_KEY` (at least 32 random bytes), `PUBLIC_API_URL`, `PUBLIC_DASHBOARD_URL`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET` on the Go service. Register the Google and GitHub callback URIs using `<PUBLIC_API_URL>/api/auth/google/callback` and `<PUBLIC_API_URL>/api/auth/github/callback`. Set `VITE_API_URL=<PUBLIC_API_URL>` for the Vue deployment. Go automatically migrates the auth tables at startup.
 
 ## Project structure
 
 ```text
-src/                  Vue application and editing workspaces
-src/engine.js         Image slicing, map, validation, and background-removal logic
-client/               Astro landing page and documentation site
+src/                  Vue application, views, and editing workspaces
+src/views/            Studio, community, feedback, and auth route pages
+server/               Go API for auth, community, and feedback
 ```

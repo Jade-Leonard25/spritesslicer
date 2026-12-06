@@ -36,6 +36,7 @@ const workspaces = [
 const route = useRoute();
 const router = useRouter();
 const user = ref(null);
+const sessionReady = ref(false);
 const profileDialogOpen = ref(false);
 const settingsDialogOpen = ref(false);
 const profileName = ref("");
@@ -204,6 +205,7 @@ const {
 });
 
 const {
+  signIn,
   signOut,
   openProfileEditor,
   closeProfileEditor,
@@ -1110,7 +1112,6 @@ function handleMapEscape(event) {
 
 function handleEditorUndo(event) {
   if ((!event.ctrlKey && !event.metaKey) || event.key.toLowerCase() !== "z" || event.shiftKey || event.defaultPrevented) return;
-  if (!user.value) return;
   if (event.target instanceof HTMLElement && event.target.closest("input:not([type='range']):not([type='checkbox']), textarea, select, [contenteditable='true']")) return;
   const undo = {
     slicer: undoSlicer,
@@ -1856,7 +1857,11 @@ onMounted(() => {
         void refreshProjectAssets();
       });
     })
-    .catch((error) => notify(`Couldn't verify dashboard session: ${error.message}`));
+    .catch((error) => notify(`Couldn't verify dashboard session: ${error.message}`))
+    .finally(() => {
+      sessionReady.value = true;
+      nextTick(renderActiveWorkspace);
+    });
   window.addEventListener("keydown", handleMapEscape);
   window.addEventListener("keydown", handleEditorUndo);
   window.addEventListener("contextmenu", disableNativeContextMenu, true);
@@ -1976,6 +1981,7 @@ onUnmounted(() => {
     settingsDialogOpen,
     showAppSettings,
     sidebarCollapsed,
+    signIn,
     signOut,
     slicePreviews,
     slicerCanvas,
@@ -2009,6 +2015,7 @@ onUnmounted(() => {
     undoSprite,
     updateBackgroundSetting,
     user,
+    sessionReady,
     workspace,
     workspaceSidebarWidth,
     workspaceName,

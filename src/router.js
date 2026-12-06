@@ -1,20 +1,50 @@
-import { createRouter, createWebHashHistory } from "vue-router";
-import FrameSliceView from "./App.vue";
-import AuthRedirectError from "./components/auth/AuthRedirectError.vue";
-import {
-  beginDashboardSignIn,
-  exchangeDashboardTicket,
-  getDashboardSession,
-} from "./lib/dashboardSession.js";
+import { createRouter, createWebHistory } from "vue-router";
+import AuthRedirectError from "./views/AuthRedirectErrorView.vue";
+import Community from "./views/CommunityView.vue";
+import Feedback from "./views/FeedbackView.vue";
+import LoginView from "./views/LoginView.vue";
+import RegisterView from "./views/RegisterView.vue";
+import StudioView from "./views/StudioView.vue";
+import { exchangeDashboardTicket } from "./lib/dashboardSession.js";
+
+const workspacePaths = new Set([
+  "/studio/slicer",
+  "/studio/sprite",
+  "/studio/animation",
+  "/studio/map",
+  "/studio/background",
+  "/studio/game-engine",
+]);
 
 const router = createRouter({
-  history: createWebHashHistory(),
+  history: createWebHistory(),
   routes: [
     { path: "/", redirect: "/studio/slicer" },
-    { path: "/login", name: "login", component: FrameSliceView },
-    { path: "/register", name: "register", component: FrameSliceView },
-    { path: "/auth/callback", name: "auth-callback", component: FrameSliceView },
-    { path: "/auth/error", name: "auth-error", component: AuthRedirectError },
+    { path: "/login", name: "login", component: LoginView, meta: { robots: "noindex, nofollow" } },
+    { path: "/register", name: "register", component: RegisterView, meta: { robots: "noindex, nofollow" } },
+    {
+      path: "/auth/callback",
+      name: "auth-callback",
+      component: StudioView,
+      meta: { robots: "noindex, nofollow" },
+    },
+    { path: "/auth/error", name: "auth-error", component: AuthRedirectError, meta: { robots: "noindex, nofollow" } },
+    {
+      path: "/community",
+      name: "community",
+      component: Community,
+      meta: {
+        title: "FrameSlice Community - Sprite Art, Tools, and Support",
+        description: "Share sprite art, ask questions, and get support from the FrameSlice game-art community.",
+        robots: "index, follow",
+      },
+    },
+    {
+      path: "/feedback",
+      name: "feedback",
+      component: Feedback,
+      meta: { robots: "noindex, nofollow" },
+    },
     {
       path: "/game-engine",
       name: "game-engine",
@@ -23,26 +53,30 @@ const router = createRouter({
     {
       path: "/studio/:workspace",
       name: "studio",
-      component: FrameSliceView,
-      meta: { requiresAuth: true },
+      component: StudioView,
+      meta: { robots: "noindex, nofollow" },
     },
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
 });
 
+router.afterEach((to) => {
+  document.title = to.meta.title || "FrameSlice - Sprite Studio";
+  for (const [name, content] of [
+    ["description", to.meta.description || "Create game sprites, animations, and maps with FrameSlice."],
+    ["robots", to.meta.robots || "noindex, nofollow"],
+  ]) {
+    let meta = document.head.querySelector(`meta[name="${name}"]`);
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = name;
+      document.head.append(meta);
+    }
+    meta.content = content;
+  }
+});
+
 router.beforeEach(async (to) => {
-  if (
-    import.meta.env.DEV &&
-    ["login", "register", "auth-callback", "auth-error"].includes(to.name)
-  ) {
-    return { name: "studio", params: { workspace: "slicer" }, replace: true };
-  }
-
-  if (to.name === "login" || to.name === "register") {
-    beginDashboardSignIn(to.name === "register" ? "signup" : "login");
-    return false;
-  }
-
   if (to.name === "auth-callback") {
     try {
       const ticket = to.query.ticket;
@@ -51,7 +85,18 @@ router.beforeEach(async (to) => {
         throw new Error("The sign-in return is missing its ticket or state.");
       }
       await exchangeDashboardTicket(ticket, state);
-      return { name: "studio", params: { workspace: "slicer" }, replace: true };
+      const returnTo = sessionStorage.getItem("frameslice.dashboard-return-to");
+      sessionStorage.removeItem("frameslice.dashboard-return-to");
+      const allowedReturnTo =
+        typeof returnTo === "string" &&
+        (workspacePaths.has(returnTo) ||
+          returnTo === "/community" ||
+          returnTo.startsWith("/community?") ||
+          returnTo === "/feedback");
+      return {
+        path: allowedReturnTo ? returnTo : "/studio/slicer",
+        replace: true,
+      };
     } catch (error) {
       sessionStorage.setItem("frameslice.dashboard-auth-error", error.message);
       return { name: "auth-error", replace: true };
@@ -60,21 +105,7 @@ router.beforeEach(async (to) => {
 
   if (to.name === "auth-error") return true;
 
-  if (to.meta.requiresAuth) {
-    let user;
-    try {
-      user = await getDashboardSession();
-    } catch (error) {
-      sessionStorage.setItem("frameslice.dashboard-auth-error", error.message);
-      return { name: "auth-error", replace: true };
-    }
-    if (!user) {
-      beginDashboardSignIn("login");
-      return false;
-    }
-  }
-
-  if (to.name === "studio" && !["slicer", "sprite", "animation", "map", "background", "game-engine"].includes(to.params.workspace)) {
+  if (to.name === "studio" && !workspacePaths.has(to.path)) {
     return { name: "studio", params: { workspace: "slicer" } };
   }
   return true;

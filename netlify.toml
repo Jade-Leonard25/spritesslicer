@@ -3,7 +3,7 @@
   publish = "dist"
 
 [build.environment]
-  VITE_AUTH_URL = "https://sprite-slicer-tools.netlify.app"
+  VITE_API_URL = "https://spritesslicer.onrender.com"
 
 [[redirects]]
   from = "/*"

@@ -38,6 +38,7 @@ interface EditorViewport {
 }
 
 const nodes = ref<EditorNode[]>([]);
+const emit = defineEmits(["feedback"]);
 const gameViewport = ref<EditorViewport | null>(null);
 const assetPicker = ref<HTMLInputElement | null>(null);
 const assets = ref<AssetMetadata[]>([]);
@@ -428,6 +429,7 @@ onUnmounted(() => {
         <button type="button" class="mode-button" disabled title="Asset Store integration is not available yet">↓ Asset Store</button>
       </nav>
       <div class="run-controls">
+        <button type="button" class="feedback-button" @click.stop="emit('feedback')">Feedback</button>
         <button type="button" class="run-button" :class="{ running: isPlaying }" :aria-label="isPlaying ? 'Pause scene' : 'Run scene'" @click="togglePlay">
           {{ isPlaying ? "Ⅱ" : "▶" }}
         </button>
@@ -818,6 +820,19 @@ onUnmounted(() => {
 
 .run-controls {
   gap: 8px;
+}
+
+.feedback-button {
+  min-height: 24px;
+  padding: 0 9px;
+  border: 1px solid #454650;
+  border-radius: 4px;
+  background: transparent;
+  color: #d7d8df !important;
+}
+
+.feedback-button:hover {
+  background: #30313b;
 }
 
 .run-button {
