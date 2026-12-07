@@ -20,6 +20,18 @@ const workspacePaths = new Set([
   "/studio/game-engine",
 ]);
 
+const SITE_URL = (import.meta.env.VITE_SITE_URL || "https://dashboard-spriteslicer.onrender.com").replace(/\/$/, "");
+
+function setMeta(name, content, attribute = "name") {
+  let meta = document.head.querySelector(`meta[${attribute}="${name}"]`);
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute(attribute, name);
+    document.head.append(meta);
+  }
+  meta.content = content;
+}
+
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -65,19 +77,27 @@ const router = createRouter({
 });
 
 router.afterEach((to) => {
-  document.title = to.meta.title || "FrameSlice - Sprite Studio";
-  for (const [name, content] of [
-    ["description", to.meta.description || "Create game sprites, animations, and maps with FrameSlice."],
-    ["robots", to.meta.robots || "noindex, nofollow"],
-  ]) {
-    let meta = document.head.querySelector(`meta[name="${name}"]`);
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = name;
-      document.head.append(meta);
-    }
-    meta.content = content;
+  const title = to.meta.title || "FrameSlice - Free Sprite Sheet, Pixel Art & Game Asset Editor";
+  const description = to.meta.description || "Create, slice, animate, and export game sprites and pixel art with FrameSlice.";
+  const robots = to.meta.robots || "noindex, nofollow";
+  const canonicalUrl = `${SITE_URL}${to.path === "/" ? "/" : to.path}`;
+
+  document.title = title;
+  setMeta("description", description);
+  setMeta("robots", robots);
+  setMeta("og:title", title, "property");
+  setMeta("og:description", description, "property");
+  setMeta("og:url", canonicalUrl, "property");
+  setMeta("twitter:title", title);
+  setMeta("twitter:description", description);
+
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    document.head.append(canonical);
   }
+  canonical.href = canonicalUrl;
 });
 
 router.beforeEach(async (to) => {
