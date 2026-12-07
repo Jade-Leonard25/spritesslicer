@@ -1053,6 +1053,10 @@ function typeLabel(value) {
         </form>
       </section>
     </div>
+    <footer class="community-footer" aria-label="Legal information">
+      <RouterLink to="/privacy-policy">Privacy Policy</RouterLink>
+      <RouterLink to="/terms-of-service">Terms of Service</RouterLink>
+    </footer>
   </main>
 </template>
 
@@ -1064,6 +1068,10 @@ function typeLabel(value) {
   color: #f5f4f8;
   font: 14px/1.5 system-ui, sans-serif;
 }
+
+.community-footer { display: flex; justify-content: center; gap: 18px; padding: 26px 8px 8px; font-size: 11px; }
+.community-footer a { color: #8d8e9c; text-decoration: none; }
+.community-footer a:hover { color: #e2d9ff; }
 
 .community-header,
 .community-header nav,

@@ -113,6 +113,10 @@ async function signInWith(provider) {
           {{ isRegister ? "Sign in" : "Create an account" }}
         </RouterLink>
       </p>
+      <nav class="auth-legal" aria-label="Legal pages">
+        <RouterLink to="/privacy-policy">Privacy Policy</RouterLink>
+        <RouterLink to="/terms-of-service">Terms of Service</RouterLink>
+      </nav>
       <RouterLink class="auth-back" to="/community">Back to community</RouterLink>
     </section>
   </main>
@@ -193,6 +197,9 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -.5px; }
 .auth-submit:hover:not(:disabled) { background: #b9a5ff; }
 .auth-switch { margin: 20px 0 0; color: #9a9baa; font-size: 10px; text-align: center; }
 .auth-switch a { margin-left: 4px; color: #c4b5fd; font-weight: 650; text-decoration: none; }
+.auth-legal { display: flex; justify-content: center; gap: 16px; margin-top: 15px; font-size: 10px; }
+.auth-legal a { color: #9a9baa; text-decoration: none; }
+.auth-legal a:hover { color: #e2d9ff; }
 .auth-back { display: block; margin-top: 21px; color: #727584; font-size: 10px; text-align: center; text-decoration: none; }
 .auth-switch a:hover, .auth-back:hover { color: #e2d9ff; }
 

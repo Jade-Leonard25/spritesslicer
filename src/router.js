@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import AuthRedirectError from "./views/AuthRedirectErrorView.vue";
 import Community from "./views/CommunityView.vue";
 import Feedback from "./views/FeedbackView.vue";
+import LegalPageView from "./views/LegalPageView.vue";
 import LoginView from "./views/LoginView.vue";
 import RegisterView from "./views/RegisterView.vue";
 import StudioView from "./views/StudioView.vue";
@@ -38,6 +39,26 @@ const router = createRouter({
     { path: "/", redirect: "/studio/slicer" },
     { path: "/login", name: "login", component: LoginView, meta: { robots: "noindex, nofollow" } },
     { path: "/register", name: "register", component: RegisterView, meta: { robots: "noindex, nofollow" } },
+    {
+      path: "/privacy-policy",
+      name: "privacy-policy",
+      component: LegalPageView,
+      meta: {
+        title: "Privacy Policy - FrameSlice",
+        description: "Learn how FrameSlice handles account, community, and locally stored editor data.",
+        robots: "index, follow",
+      },
+    },
+    {
+      path: "/terms-of-service",
+      name: "terms-of-service",
+      component: LegalPageView,
+      meta: {
+        title: "Terms of Service - FrameSlice",
+        description: "Terms for using FrameSlice creative tools, accounts, and community features.",
+        robots: "index, follow",
+      },
+    },
     {
       path: "/auth/callback",
       name: "auth-callback",

@@ -61,10 +61,12 @@ Set `VITE_PROCESS_API_URL` in the frontend deployment to this Worker URL.
 
 ## GitHub Actions deployment
 
-`.github/workflows/deploy-process-server.yml` runs type-checks and tests on pull
-requests to `main`. Every push to `main` then applies pending remote D1
-migrations and deploys the Worker with Wrangler. Add these repository settings
-under **Settings → Secrets and variables → Actions**:
+`.github/workflows/deploy-process-server.yml` runs type-checks and tests for
+changes under `process-server/` on pull requests to `main`. Matching pushes to
+`main` apply pending remote D1 migrations and deploy the API Worker with
+Wrangler. The client Worker is deployed separately by
+`.github/workflows/deploy-client.yml`. Both workflows use these repository
+settings under **Settings → Secrets and variables → Actions**:
 
 - Secret `CLOUDFLARE_API_TOKEN` with Workers Scripts Edit and D1 Edit access.
 - Variable `CLOUDFLARE_ACCOUNT_ID` with your Cloudflare account ID.

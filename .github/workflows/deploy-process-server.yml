@@ -4,9 +4,15 @@ on:
   push:
     branches:
       - main
+    paths:
+      - ".github/workflows/deploy-process-server.yml"
+      - "process-server/**"
   pull_request:
     branches:
       - main
+    paths:
+      - ".github/workflows/deploy-process-server.yml"
+      - "process-server/**"
   workflow_dispatch:
 
 permissions:
