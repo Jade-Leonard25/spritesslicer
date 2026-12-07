@@ -110,7 +110,30 @@ app.post("/api/auth/social-handoff/exchange", async (c) => {
   });
 });
 
-app.all("/api/auth/*", (c) => createAuth(c.env).handler(c.req.raw));
+app.all("/api/auth/*", async (c) => {
+  const response = await createAuth(c.env).handler(c.req.raw);
+  const origin = c.req.header("Origin");
+  const allowedOrigins = c.env.CORS_ALLOWED_ORIGINS.split(",").map((value) => value.trim());
+  if (!origin || !allowedOrigins.includes(origin)) return response;
+
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Access-Control-Allow-Credentials", "true");
+  headers.set("Access-Control-Expose-Headers", "set-auth-token");
+  if (
+    !headers
+      .get("Vary")
+      ?.split(",")
+      .some((value) => value.trim().toLowerCase() === "origin")
+  ) {
+    headers.append("Vary", "Origin");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+});
 
 app.get("/", (c) =>
   c.json({

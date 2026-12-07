@@ -3,12 +3,16 @@
   "name": "spritesslicer",
   "main": "index.ts",
   "compatibility_date": "2026-12-01",
+  "keep_vars": true,
+  "secrets": {
+    "required": ["BETTER_AUTH_SECRET"]
+  },
   "observability": {
     "enabled": true
   },
   "vars": {
     "BETTER_AUTH_URL": "https://spritesslicer.automation-payroll.workers.dev",
-    "CORS_ALLOWED_ORIGINS": "https://dashboard-spriteslicer.onrender.com,http://localhost:1420,http://127.0.0.1:1420"
+    "CORS_ALLOWED_ORIGINS": "https://dashboard-spriteslicer.onrender.com,http://localhost:1420,http://127.0.0.1:1420",
   },
   "d1_databases": [
     {
