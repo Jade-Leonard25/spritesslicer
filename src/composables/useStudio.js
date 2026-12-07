@@ -42,7 +42,13 @@ const settingsDialogOpen = ref(false);
 const profileName = ref("");
 const profileEmail = ref("");
 const profileError = ref("");
-const workspace = computed(() => typeof route.params.workspace === "string" ? route.params.workspace : "slicer");
+const workspace = ref(typeof route.params.workspace === "string" ? route.params.workspace : "game-engine");
+watch(
+  () => route.params.workspace,
+  (name) => {
+    workspace.value = typeof name === "string" ? name : "game-engine";
+  },
+);
 const sidebarCollapsed = ref(false);
 const workspaceSidebarWidth = ref(204);
 const activeMenu = ref("");
@@ -179,7 +185,6 @@ const {
   animationSlices,
   getAnimationSlices,
   workspace,
-  router,
   renderActiveWorkspace,
 });
 
@@ -1566,7 +1571,7 @@ async function openMap() {
     mapHeightInput.value = parsed.height;
     mapSourceTileWidth.value = parsed.tilesets[0]?.tileW || parsed.tileW;
     mapSourceTileHeight.value = parsed.tilesets[0]?.tileH || parsed.tileH;
-    await router.push({ name: "studio", params: { workspace: "map" } });
+    workspace.value = "map";
     await nextTick();
     drawMapPreview();
     notify(`Opened ${picked.name}.`);
@@ -1594,7 +1599,7 @@ async function chooseBackgroundImage(file = null, libraryAssetId = null) {
     bgImageName.value = picked.name;
     bgProcessed.value = false;
     bgSettingsUndo.value = [];
-    await router.push({ name: "studio", params: { workspace: "background" } });
+    workspace.value = "background";
     await nextTick();
     drawBackground();
   } catch (error) {

@@ -6,4 +6,4 @@ Disallow: /auth/
 Disallow: /feedback
 Disallow: /studio/
 
-Sitemap: https://dashboard-spriteslicer.onrender.com/sitemap.xml
+Sitemap: https://spritesslicer.dashboard-slicer.workers.dev/sitemap.xml

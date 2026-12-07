@@ -8,7 +8,6 @@ export function useStudioShell({
   animationSlices,
   getAnimationSlices,
   workspace,
-  router,
   renderActiveWorkspace,
 }) {
   let toastTimer;
@@ -40,7 +39,7 @@ export function useStudioShell({
       animationSourceImage.value = sourceImage.value?.src ?? "";
       animationSlices.value = getAnimationSlices();
     }
-    router.push({ name: "studio", params: { workspace: name } });
+    workspace.value = name;
   }
 
   function renderWorkspace() {

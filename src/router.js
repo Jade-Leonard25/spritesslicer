@@ -44,8 +44,8 @@ const router = createRouter({
       name: "home",
       component: Main,
       meta: {
-        title: "FrameSlice - Pixel Art and Sprite Studio",
-        description: "Slice sprite sheets, draw pixel art, animate frames, and build game worlds with FrameSlice.",
+        title: "Free 2D Game Engine & Scene Editor | FrameSlice",
+        description: "Build and preview 2D game scenes in FrameSlice, a free browser-based game engine. Arrange scene nodes, import sprite assets, and export your scene as JSON.",
         robots: "index, follow",
       },
     },
@@ -83,8 +83,8 @@ const router = createRouter({
       name: "documentation",
       component: () => import("./views/DocumentationView.vue"),
       meta: {
-        title: "Documentation - FrameSlice",
-        description: "Guides for using the FrameSlice sprite, animation, map, and image tools.",
+        title: "2D Game Engine Documentation | FrameSlice",
+        description: "Learn to build 2D scenes, work with nodes, import image assets, and use the integrated game-development tools in FrameSlice.",
         robots: "index, follow",
       },
     },
@@ -100,8 +100,8 @@ const router = createRouter({
       name: "community",
       component: Community,
       meta: {
-        title: "FrameSlice Community - Sprite Art, Tools, and Support",
-        description: "Share sprite art, ask questions, and get support from the FrameSlice game-art community.",
+        title: "FrameSlice 2D Game Development Community",
+        description: "Share 2D game projects and artwork, ask questions, and get support from the FrameSlice game-development community.",
         robots: "index, follow",
       },
     },
@@ -127,8 +127,8 @@ const router = createRouter({
 });
 
 router.afterEach((to) => {
-  const title = to.meta.title || "FrameSlice - Free Sprite Sheet, Pixel Art & Game Asset Editor";
-  const description = to.meta.description || "Create, slice, animate, and export game sprites and pixel art with FrameSlice.";
+  const title = to.meta.title || "Free 2D Game Engine & Scene Editor | FrameSlice";
+  const description = to.meta.description || "Build and preview 2D game scenes in FrameSlice. Compose scene nodes, import image assets, and export scene data as JSON.";
   const robots = to.meta.robots || "noindex, nofollow";
   const canonicalUrl = `${SITE_URL}${to.path === "/" ? "/" : to.path}`;
 

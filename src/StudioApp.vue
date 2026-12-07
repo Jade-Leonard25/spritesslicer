@@ -33,7 +33,7 @@ import Button from "./components/ui/Button.vue";
 import Dialog from "./components/ui/Dialog.vue";
 import Input from "./components/ui/Input.vue";
 import PanelResizeHandle from "./components/layout/PanelResizeHandle.vue";
-import WorkspaceSidebar from "./components/layout/WorkspaceSidebar.vue";
+import StudioHeader from "./components/layout/StudioHeader.vue";
 import AppTopbar from "./components/layout/AppTopbar.vue";
 import AssetLibraryPicker from "./components/AssetLibraryPicker.vue";
 import BackgroundSettings from "./components/workspaces/background/BackgroundSettings.vue";
@@ -51,10 +51,6 @@ const mapToolIcons = { pencil: Pencil, eraser: Eraser, fill: PaintBucket, eyedro
 
 function openFeedback() {
   router.push({ name: "feedback" });
-}
-
-function openCommunity() {
-  router.push({ name: "community" });
 }
 
 const {
@@ -159,8 +155,6 @@ const {
   setGuideCountValue,
   settingsDialogOpen,
   showAppSettings,
-  sidebarCollapsed,
-  signIn,
   signOut,
   slicePreviews,
   slicerCanvas,
@@ -189,13 +183,11 @@ const {
   toggleAnimationSlice,
   toggleMapLayerVisibility,
   toggleMenu,
-  toggleSidebar,
   totalSlices,
   undoSprite,
   updateBackgroundSetting,
   user,
   workspace,
-  workspaceSidebarWidth,
   workspaceName,
   workspaces,
   zoomCanvas,
@@ -209,43 +201,37 @@ const {
     <input ref="projectPicker" class="hidden-input" type="file" accept=".slc,application/json" />
     <input ref="mapPicker" class="hidden-input" type="file" accept=".slcmap,application/json" />
 
-    <WorkspaceSidebar
-      :collapsed="sidebarCollapsed"
-      :style="{ '--workspace-sidebar-width': `${workspaceSidebarWidth}px` }"
+    <StudioHeader
       :workspaces="workspaces"
       :workspace="workspace"
       :user="user"
       @switch="switchWorkspace"
-      @new-project="newProject"
-      @open-project="openProject"
-      @sign-in="signIn"
       @sign-out="signOut"
       @settings="showAppSettings"
       @change-profile="openProfileEditor"
-      @community="openCommunity"
-    />
-    <PanelResizeHandle
-      v-if="!sidebarCollapsed"
-      class="workspace-sidebar-resizer"
-      side="left"
-      label="workspace navigation"
-      :width="workspaceSidebarWidth"
-      :min="170"
-      :max="360"
-      @update:width="workspaceSidebarWidth = $event"
     />
 
     <div class="main-shell">
+      <section class="workspace game-engine-workspace">
+        <GameEngineEditor @feedback="openFeedback" />
+      </section>
+
+      <Dialog
+        :open="workspace !== 'game-engine'"
+        :label="workspaceName"
+        size="lg"
+        panel-class="workspace-tool-dialog"
+        backdrop-class="workspace-tool-dialog-backdrop"
+        @close="switchWorkspace('game-engine')"
+      >
       <AppTopbar
-        v-if="workspace !== 'game-engine'"
-        :sidebar-collapsed="sidebarCollapsed"
         :active-menu="activeMenu"
         :workspace-name="workspaceName"
         :show-jpg-export="workspace === 'slicer'"
-        @toggle-sidebar="toggleSidebar"
         @toggle-menu="toggleMenu"
         @run-menu="runMenuAction"
         @feedback="openFeedback"
+        @close="switchWorkspace('game-engine')"
       />
 
       <section v-if="workspace === 'slicer'" class="workspace">
@@ -496,10 +482,6 @@ const {
         </Dialog>
       </section>
 
-      <section v-else-if="workspace === 'game-engine'" class="workspace game-engine-workspace">
-        <GameEngineEditor @feedback="openFeedback" />
-      </section>
-
       <section v-else class="workspace bg-workspace">
         <div class="toolbar-wrap">
           <Button class="btn" @click="chooseBackgroundImage()"><ImagePlus :size="14" aria-hidden="true" />Choose image</Button>
@@ -528,6 +510,7 @@ const {
           />
         </div>
       </section>
+      </Dialog>
 
       <footer class="statusbar"><span class="status-led"></span><span>{{ statusMessage }}</span><span class="status-spacer"></span><span>FRAMESLICE DESKTOP</span></footer>
     </div>

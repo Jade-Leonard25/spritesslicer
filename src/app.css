@@ -22,7 +22,7 @@ button, input, select { font: inherit; }
 button { color: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hidden-input { display: none; }
-.app-shell { display: flex; width: 100vw; min-width: 760px; height: 100vh; min-height: 600px; overflow: hidden; background: var(--bg); }
+.app-shell { display: flex; width: 100vw; min-width: 760px; height: 100vh; min-height: 600px; flex-direction: column; overflow: hidden; background: var(--bg); }
 .sidebar { flex: 0 0 var(--workspace-sidebar-width, 204px); width: var(--workspace-sidebar-width, 204px); display: flex; flex-direction: column; gap: 6px; padding: 10px 9px; background: var(--panel); border-right: 1px solid var(--border); transition: width .18s ease, flex-basis .18s ease; }
 .sidebar.collapsed { flex-basis: 54px; width: 54px; align-items: center; padding: 7px 5px; }
 .workspace-sidebar-resizer { z-index: 3; flex: 0 0 12px; width: 12px; border-right: 1px solid #191a23; border-left: 1px solid #191a23; background: #111217; }
@@ -77,6 +77,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .icon-button:hover:not(:disabled) { border-color: var(--border); background: var(--raised); color: var(--text); }
 .icon-button:disabled { opacity: .35; cursor: default; }
 .main-shell { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.workspace-tool-dialog-backdrop { padding: 12px; }
+.workspace-tool-dialog { width: min(1600px, calc(100vw - 24px)); height: min(1000px, calc(100vh - 24px)); max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); gap: 0; padding: 0; overflow: hidden; }
+.workspace-tool-dialog > .topbar { flex: 0 0 48px; }
+.workspace-tool-dialog > .workspace { flex: 1; }
 .topbar { display: flex; height: 48px; flex: 0 0 48px; align-items: center; gap: 6px; padding: 5px 10px; border-bottom: 1px solid #191a23; background: var(--bg); }
 .workspace-title { min-width: 150px; }
 .workspace-title small { display: block; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 1px; }

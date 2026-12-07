@@ -4,28 +4,53 @@ import { ArrowRight, BookOpen, FileText, Grid2X2, Image, LogIn, Pencil, ScanEye,
 import brandIcon from "../assets/icon.png";
 import claudeIcon from "../assets/claude.png";
 import copilotIcon from "../assets/copilot.png";
+import { useSeo } from "../composables/useSeo";
+
+useSeo({
+  title: "Free 2D Game Engine & Scene Editor | FrameSlice",
+  description:
+    "Build and preview 2D game scenes in FrameSlice, a free browser-based game engine. Arrange scene nodes, import sprite assets, and export your scene as JSON.",
+  path: "/",
+  image: `${import.meta.env.VITE_SITE_URL || "https://spritesslicer.dashboard-slicer.workers.dev"}/icon-1024.png`,
+  schema: {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "FrameSlice",
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Web",
+    url: "https://spritesslicer.dashboard-slicer.workers.dev/",
+    description:
+      "A browser-based 2D game engine and scene editor for composing nodes, importing image assets, previewing scenes, and exporting scene data.",
+    featureList: [
+      "Visual 2D scene and node editor",
+      "Import and reuse image assets in game scenes",
+      "Preview 2D scenes in the browser",
+      "Export scene data as JSON",
+    ],
+  },
+});
 
 const features = [
   {
     number: "01",
-    title: "Slice with precision",
-    description: "Turn a sprite sheet into clean, export-ready frames in a few clicks.",
+    title: "Start with a scene",
+    description: "Create a 2D scene and choose a root node to organize your game objects.",
     icon: "grid",
     iconComponent: Grid2X2,
   },
   {
     number: "02",
-    title: "Make every pixel count",
-    description: "Draw sprites, build animations, and shape tile maps in one studio.",
+    title: "Build with nodes",
+    description: "Add supported 2D nodes, arrange your scene tree, and edit object properties.",
     icon: "pixel",
-    iconComponent: Pencil,
+    iconComponent: Grid2X2,
   },
   {
     number: "03",
-    title: "Keep it yours",
-    description: "Create in your browser. Your artwork stays on your device.",
+    title: "Import, preview, export",
+    description: "Add image assets to your scene, run a preview, and download scene data as JSON.",
     icon: "local",
-    iconComponent: ShieldCheck,
+    iconComponent: ScanEye,
   },
 ];
 
@@ -39,10 +64,6 @@ const pixelColors = [
   "", "violet", "", "", "", "violet", "",
 ];
 
-const aiTools = [
-  { name: "Claude", url: "https://claude.ai/", icon: claudeIcon },
-  { name: "GitHub Copilot", url: "https://github.com/features/copilot", icon: copilotIcon },
-];
 </script>
 
 <template>
@@ -90,15 +111,15 @@ const aiTools = [
         :transition="{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }"
       >
         <div class="hero-eyebrow"><span></span> YOUR NEXT GAME STARTS HERE</div>
-        <h1>Make something<br /><span>pixel-perfect.</span></h1>
+        <h1>Build and preview <br /><span>2D game scenes.</span></h1>
         <p class="hero-copy">
-          A playful, powerful studio for slicing sprite sheets, drawing pixel art,
-          animating frames, and building game worlds.
+          A free, browser-based 2D game engine to compose scenes, add image assets,
+          and preview your game ideas as you build.
         </p>
 
         <div class="hero-actions">
           <RouterLink class="hero-button primary-button" to="/dashboard">
-            Dashboard
+            Open game engine
             <ArrowRight :size="16" aria-hidden="true" />
           </RouterLink>
           <RouterLink class="hero-button secondary-button" to="/documentation">
@@ -106,7 +127,7 @@ const aiTools = [
             Documentation
           </RouterLink>
         </div>
-        <p class="hero-note">Free, open-source tools <span>·</span> MIT OR Apache-2.0 <span>·</span> Made for creators</p>
+        <p class="hero-note">Free, open-source 2D game engine <span>·</span> MIT OR Apache-2.0 <span>·</span> Made for creators</p>
       </motion.div>
 
       <motion.div
@@ -114,12 +135,12 @@ const aiTools = [
         :initial="{ opacity: 0, y: 34, scale: 0.97 }"
         :animate="{ opacity: 1, y: 0, scale: 1 }"
         :transition="{ duration: 0.8, delay: 0.16, ease: [0.22, 1, 0.36, 1] }"
-        aria-label="Preview of the FrameSlice sprite editor"
+        aria-label="Preview of the FrameSlice 2D game engine scene editor"
       >
         <div class="preview-topbar">
           <div class="window-dots"><i></i><i></i><i></i></div>
-          <span>Sprite studio</span>
-          <span class="preview-status"><b></b> All changes saved</span>
+          <span>2D scene editor</span>
+          <span class="preview-status"><b></b> Scene preview</span>
         </div>
         <div class="preview-body">
           <div class="preview-tools">
@@ -129,7 +150,7 @@ const aiTools = [
             <span><ScanEye :size="15" aria-hidden="true" /></span>
           </div>
           <div class="preview-canvas">
-            <div class="canvas-label">SPRITE_07 · 32 × 32</div>
+            <div class="canvas-label">PLAYER_SCENE · Node2D</div>
             <motion.div
               class="pixel-character"
               :animate="{ y: [0, -5, 0] }"
@@ -145,11 +166,11 @@ const aiTools = [
             <div class="canvas-grid" aria-hidden="true"></div>
           </div>
           <div class="preview-inspector">
-            <span class="inspector-label">COLOR PALETTE</span>
+            <span class="inspector-label">NODE PROPERTIES</span>
             <div class="swatches"><i></i><i></i><i></i><i></i><i></i></div>
-            <span class="inspector-label layer-label">LAYERS</span>
-            <div class="layer-row"><b></b> Character</div>
-            <div class="layer-row muted-layer"><b></b> Highlights</div>
+            <span class="inspector-label layer-label">SCENE TREE</span>
+            <div class="layer-row"><b></b> Player</div>
+            <div class="layer-row muted-layer"><b></b> Sprite2D</div>
           </div>
         </div>
         <motion.div
@@ -158,16 +179,16 @@ const aiTools = [
           :transition="{ duration: 4, repeat: Infinity, ease: 'easeInOut', delay: 0.5 }"
         >
           <span class="note-spark">✦</span>
-          <span><strong>Frame by frame</strong><small>Bring ideas to life</small></span>
+          <span><strong>Scene ready</strong><small>Preview your game world</small></span>
         </motion.div>
       </motion.div>
     </section>
 
     <section id="features" class="features-section">
       <div class="section-heading">
-        <p class="section-eyebrow">TOOLS THAT CLICK</p>
-        <h2>From first pixel to final frame.</h2>
-        <p>Everything you need to bring your 2D game art together.</p>
+        <p class="section-eyebrow">YOUR 2D WORKSPACE</p>
+        <h2>From a new scene to a playable preview.</h2>
+        <p>Build a scene, add image assets, and test the result in your browser.</p>
       </div>
 
       <div class="feature-grid">
@@ -194,23 +215,24 @@ const aiTools = [
     </section>
 
     <section class="landing-bottom">
-      <p>Got an idea in your head?</p>
-      <RouterLink to="/dashboard">Let's make it real <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+      <p>Ready to start building your 2D game?</p>
+      <RouterLink to="/dashboard">Open the game engine <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
     </section>
 
-    <section class="ai-footer-tags" aria-label="AI creative workflow tools">
-      <p>Created with Claude and GitHub Copilot</p>
-      <div class="ai-footer-links">
-        <a
-          v-for="tool in aiTools"
-          :key="tool.name"
-          :href="tool.url"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img :src="tool.icon" alt="" aria-hidden="true" />
-          {{ tool.name }}
-        </a>
+    <section class="ai-workflows-section" aria-labelledby="asset-workflow-heading">
+      <div class="ai-workflows-heading">
+        <p>FROM ASSETS TO SCENES</p>
+        <h2 id="asset-workflow-heading">Bring your artwork into a 2D game scene</h2>
+      </div>
+      <div class="ai-workflow-grid">
+        <article>
+          <h3>Import image assets</h3>
+          <p>Bring supported image files into the shared asset library, whether they are hand-drawn sprites or generated artwork.</p>
+        </article>
+        <article>
+          <h3>Compose and preview your scene</h3>
+          <p>Add images to a scene as sprite nodes, arrange objects in the scene tree, then preview and download the scene as JSON.</p>
+        </article>
       </div>
     </section>
 
@@ -219,7 +241,19 @@ const aiTools = [
         <img :src="brandIcon" alt="" />
         <span>FrameSlice</span>
       </RouterLink>
-      <span class="footer-copy">A little more magic for your game art.</span>
+      <span class="footer-copy">
+        A browser-based workspace for building 2D game scenes.
+        <span class="footer-ai-credit">
+          Created with
+          <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">
+            <img :src="claudeIcon" alt="" aria-hidden="true" />Claude
+          </a>
+          and
+          <a href="https://github.com/features/copilot" target="_blank" rel="noopener noreferrer">
+            <img :src="copilotIcon" alt="" aria-hidden="true" />GitHub Copilot
+          </a>
+        </span>
+      </span>
       <nav aria-label="Footer navigation">
       <RouterLink to="/community"><Users :size="13" aria-hidden="true" />Community</RouterLink>
       <RouterLink to="/documentation"><BookOpen :size="13" aria-hidden="true" />Documentation</RouterLink>
@@ -374,57 +408,78 @@ const aiTools = [
 .landing-bottom a:hover svg { transform: translateX(4px); }
 .landing-bottom a svg { transition: transform .16s ease; }
 
-.ai-footer-tags {
-  display: flex;
+.ai-workflows-section {
+  display: grid;
   width: min(100% - 64px, 1120px);
-  min-height: 70px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  grid-template-columns: 260px minmax(0, 1fr);
+  align-items: start;
+  gap: 34px;
   margin: 0 auto;
+  padding: 58px 0;
   border-bottom: 1px solid #ffffff0b;
 }
-.ai-footer-tags p {
+.ai-workflows-heading > p {
   margin: 0;
-  color: #747583;
-  font-size: 9px;
+  color: #c6b4ff;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 1.4px;
 }
-.ai-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 7px;
+.ai-workflows-heading h2 {
+  margin: 10px 0 0;
+  color: #eceaf3;
+  font-size: 20px;
+  letter-spacing: -.6px;
+  line-height: 1.35;
 }
-.ai-footer-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 9px;
+.ai-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ai-workflow-grid article {
+  padding: 18px;
   border: 1px solid #ffffff12;
-  border-radius: 999px;
+  border-radius: 10px;
   background: #ffffff05;
-  color: #9998a7;
+}
+.ai-workflow-grid h3 {
+  margin: 0 0 7px;
+  color: #dedbea;
+  font-size: 12px;
+}
+.ai-workflow-grid p {
+  margin: 0;
+  color: #9293a1;
   font-size: 9px;
-  font-weight: 650;
-  text-decoration: none;
-  transition: border-color .18s ease, color .18s ease, background .18s ease;
-}
-.ai-footer-links a img {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  object-fit: contain;
-}
-.ai-footer-links a:hover {
-  border-color: #b69cff50;
-  background: #b69cff10;
-  color: #ddd5fb;
+  line-height: 1.7;
 }
 
 .landing-footer { display: flex; width: min(100% - 64px, 1120px); min-height: 82px; align-items: center; gap: 18px; margin: 0 auto; }
 .footer-brand { font-size: 12px; }
 .footer-brand img { width: 25px; height: 25px; border-radius: 7px; }
 .footer-copy { color: #747583; font-size: 9px; }
+.footer-ai-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  color: #8b8998;
+}
+.footer-ai-credit a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #aaa8b6;
+  text-decoration: none;
+}
+.footer-ai-credit a:hover { color: #ddd5fb; }
+.footer-ai-credit img {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  object-fit: contain;
+}
 .landing-footer nav { display: flex; gap: 19px; margin-left: auto; }
 .landing-footer nav a { font-size: 10px; }
 
@@ -472,16 +527,16 @@ const aiTools = [
   .feature-grid { grid-template-columns: 1fr; }
   .feature-card { min-height: 0; }
   .landing-bottom { flex-direction: column; gap: 8px; text-align: center; }
-  .ai-footer-tags {
+  .ai-workflows-section {
     width: min(100% - 32px, 1120px);
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 16px 0;
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 36px 0;
   }
-  .ai-footer-links { justify-content: flex-start; }
+  .ai-workflow-grid { grid-template-columns: 1fr; }
   .landing-footer { flex-wrap: wrap; justify-content: space-between; padding: 17px 0; }
   .footer-copy { order: 3; width: 100%; }
+  .footer-ai-credit { display: flex; margin: 6px 0 0; }
   .landing-footer nav { gap: 12px; margin-left: 0; }
 }
 </style>
