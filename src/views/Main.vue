@@ -2,6 +2,8 @@
 import { motion } from "motion-v";
 import { ArrowRight, BookOpen, FileText, Grid2X2, Image, LogIn, Pencil, ScanEye, ShieldCheck, Sparkles, Users } from "@lucide/vue";
 import brandIcon from "../assets/icon.png";
+import claudeIcon from "../assets/claude.png";
+import copilotIcon from "../assets/copilot.png";
 
 const features = [
   {
@@ -35,6 +37,11 @@ const pixelColors = [
   "", "violet", "violet", "amber", "violet", "violet", "",
   "", "", "violet", "violet", "violet", "", "",
   "", "violet", "", "", "", "violet", "",
+];
+
+const aiTools = [
+  { name: "Claude", url: "https://claude.ai/", icon: claudeIcon },
+  { name: "GitHub Copilot", url: "https://github.com/features/copilot", icon: copilotIcon },
 ];
 </script>
 
@@ -189,6 +196,22 @@ const pixelColors = [
     <section class="landing-bottom">
       <p>Got an idea in your head?</p>
       <RouterLink to="/dashboard">Let's make it real <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+    </section>
+
+    <section class="ai-footer-tags" aria-label="AI creative workflow tools">
+      <p>Created with Claude and GitHub Copilot</p>
+      <div class="ai-footer-links">
+        <a
+          v-for="tool in aiTools"
+          :key="tool.name"
+          :href="tool.url"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <img :src="tool.icon" alt="" aria-hidden="true" />
+          {{ tool.name }}
+        </a>
+      </div>
     </section>
 
     <footer class="landing-footer">
@@ -351,6 +374,53 @@ const pixelColors = [
 .landing-bottom a:hover svg { transform: translateX(4px); }
 .landing-bottom a svg { transition: transform .16s ease; }
 
+.ai-footer-tags {
+  display: flex;
+  width: min(100% - 64px, 1120px);
+  min-height: 70px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 auto;
+  border-bottom: 1px solid #ffffff0b;
+}
+.ai-footer-tags p {
+  margin: 0;
+  color: #747583;
+  font-size: 9px;
+}
+.ai-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+.ai-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid #ffffff12;
+  border-radius: 999px;
+  background: #ffffff05;
+  color: #9998a7;
+  font-size: 9px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: border-color .18s ease, color .18s ease, background .18s ease;
+}
+.ai-footer-links a img {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: contain;
+}
+.ai-footer-links a:hover {
+  border-color: #b69cff50;
+  background: #b69cff10;
+  color: #ddd5fb;
+}
+
 .landing-footer { display: flex; width: min(100% - 64px, 1120px); min-height: 82px; align-items: center; gap: 18px; margin: 0 auto; }
 .footer-brand { font-size: 12px; }
 .footer-brand img { width: 25px; height: 25px; border-radius: 7px; }
@@ -402,6 +472,14 @@ const pixelColors = [
   .feature-grid { grid-template-columns: 1fr; }
   .feature-card { min-height: 0; }
   .landing-bottom { flex-direction: column; gap: 8px; text-align: center; }
+  .ai-footer-tags {
+    width: min(100% - 32px, 1120px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px 0;
+  }
+  .ai-footer-links { justify-content: flex-start; }
   .landing-footer { flex-wrap: wrap; justify-content: space-between; padding: 17px 0; }
   .footer-copy { order: 3; width: 100%; }
   .landing-footer nav { gap: 12px; margin-left: 0; }
