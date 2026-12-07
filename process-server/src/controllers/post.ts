@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, getTableName, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { getDatabase } from "../db/client";
 import { communityLikes, communityNotifications, communityPosts, communityReplies } from "../db/schema";
@@ -9,6 +9,7 @@ const post = new Hono<ApiEnv>();
 const problemTypes = new Set(["bug", "crash", "account", "question", "idea", "other"]);
 const maxMessageLength = 2000;
 const maxPosts = 50;
+const postIdReference = sql`${sql.identifier(getTableName(communityPosts))}.${sql.identifier(communityPosts.id.name)}`;
 
 post.get("/api/community/posts", optionalSession, async (c) => {
   const db = getDatabase(c.env.DB);
@@ -20,10 +21,10 @@ post.get("/api/community/posts", optionalSession, async (c) => {
       problem_type: communityPosts.problemType,
       complaint: communityPosts.complaint,
       created_at: communityPosts.createdAt,
-      likes: sql<number>`(SELECT COUNT(*) FROM community_like WHERE post_id = ${communityPosts.id})`,
-      replies: sql<number>`(SELECT COUNT(*) FROM community_reply WHERE post_id = ${communityPosts.id})`,
+      likes: sql<number>`(SELECT COUNT(*) FROM community_like WHERE post_id = ${postIdReference})`,
+      replies: sql<number>`(SELECT COUNT(*) FROM community_reply WHERE post_id = ${postIdReference})`,
       liked_by_me: user
-        ? sql<number>`EXISTS(SELECT 1 FROM community_like WHERE post_id = ${communityPosts.id} AND user_id = ${user.id})`
+        ? sql<number>`EXISTS(SELECT 1 FROM community_like WHERE post_id = ${postIdReference} AND user_id = ${user.id})`
         : sql<number>`0`,
     })
     .from(communityPosts)
@@ -48,10 +49,10 @@ post.get("/api/community/posts/:id", optionalSession, async (c) => {
       problem_type: communityPosts.problemType,
       complaint: communityPosts.complaint,
       created_at: communityPosts.createdAt,
-      likes: sql<number>`(SELECT COUNT(*) FROM community_like WHERE post_id = ${communityPosts.id})`,
-      replies: sql<number>`(SELECT COUNT(*) FROM community_reply WHERE post_id = ${communityPosts.id})`,
+      likes: sql<number>`(SELECT COUNT(*) FROM community_like WHERE post_id = ${postIdReference})`,
+      replies: sql<number>`(SELECT COUNT(*) FROM community_reply WHERE post_id = ${postIdReference})`,
       liked_by_me: user
-        ? sql<number>`EXISTS(SELECT 1 FROM community_like WHERE post_id = ${communityPosts.id} AND user_id = ${user.id})`
+        ? sql<number>`EXISTS(SELECT 1 FROM community_like WHERE post_id = ${postIdReference} AND user_id = ${user.id})`
         : sql<number>`0`,
     })
     .from(communityPosts)

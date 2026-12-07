@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, getTableName, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { getDatabase } from "../db/client";
 import { communityNotifications, communityPosts, communityReplies } from "../db/schema";
@@ -8,6 +8,7 @@ import { isValidUUID, makeNotification, readJsonObject } from "../lib/request";
 const comment = new Hono<ApiEnv>();
 const maxMessageLength = 2000;
 const maxComments = 50;
+const replyIdReference = sql`${sql.identifier(getTableName(communityReplies))}.${sql.identifier(communityReplies.id.name)}`;
 
 comment.get("/api/community/posts/:id/replies", optionalSession, async (c) => {
   const postId = c.req.param("id");
@@ -29,9 +30,9 @@ comment.get("/api/community/posts/:id/replies", optionalSession, async (c) => {
       username: communityReplies.username,
       message: communityReplies.message,
       created_at: communityReplies.createdAt,
-      likes: sql<number>`(SELECT COUNT(*) FROM community_reply_like WHERE reply_id = ${communityReplies.id})`,
+      likes: sql<number>`(SELECT COUNT(*) FROM community_reply_like WHERE reply_id = ${replyIdReference})`,
       liked_by_me: user
-        ? sql<number>`EXISTS(SELECT 1 FROM community_reply_like WHERE reply_id = ${communityReplies.id} AND user_id = ${user.id})`
+        ? sql<number>`EXISTS(SELECT 1 FROM community_reply_like WHERE reply_id = ${replyIdReference} AND user_id = ${user.id})`
         : sql<number>`0`,
     })
     .from(communityReplies)
