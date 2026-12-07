@@ -46,7 +46,9 @@ const portalRoot = ref(null);
 const canInteract = computed(() => Boolean(user.value && getDashboardAccessToken()));
 const technicalPosts = computed(() => posts.value.filter((post) => post.problem_type === "question"));
 const visiblePosts = computed(() => {
-  let filteredPosts = posts.value.filter((post) => !hiddenPostIDs.value.has(post.id));
+  let filteredPosts = posts.value.filter(
+    (post) => !post.not_interested_by_me && !hiddenPostIDs.value.has(post.id),
+  );
   if (activeFilter.value === "technical") {
     filteredPosts = filteredPosts.filter((post) => post.problem_type === "question");
   }
@@ -246,11 +248,42 @@ function togglePostMenu(postID) {
   accountMenuOpen.value = false;
 }
 
-function hidePost(post) {
+async function hidePost(post) {
+  postMenuID.value = "";
+  const token = canInteract.value ? getDashboardAccessToken() : null;
+  if (token) {
+    error.value = "";
+    try {
+      const response = await fetch(
+        `${apiUrl}/api/community/posts/${encodeURIComponent(post.id)}/not-interested`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: "include",
+          cache: "no-store",
+        },
+      );
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          typeof result?.error === "string"
+            ? result.error
+            : `Could not hide this post (${response.status}).`,
+        );
+      }
+      post.not_interested_by_me = true;
+      sessionNotice.value = "This post won’t appear in your community feed.";
+    } catch (dismissError) {
+      error.value = dismissError instanceof Error
+        ? dismissError.message
+        : "Could not hide this post.";
+    }
+    return;
+  }
+
   const hiddenIDs = new Set(hiddenPostIDs.value);
   hiddenIDs.add(post.id);
   hiddenPostIDs.value = hiddenIDs;
-  postMenuID.value = "";
   try {
     localStorage.setItem("frameslice-hidden-community-posts", JSON.stringify([...hiddenIDs]));
     sessionNotice.value = "This post will stay hidden on this device.";
@@ -743,7 +776,7 @@ function typeLabel(value) {
                   >⋯</button>
                   <div v-if="postMenuID === post.id" class="post-menu" role="menu">
                     <button type="button" role="menuitem" @click="openReportDialog(post)">Report this post</button>
-                    <button type="button" role="menuitem" @click="hidePost(post)">I don’t want to see this</button>
+                    <button type="button" role="menuitem" @click="hidePost(post)">I’m not interested</button>
                   </div>
                 </div>
               </header>

@@ -115,6 +115,21 @@ export const communityPostReports = sqliteTable(
   ],
 );
 
+export const communityPostDismissals = sqliteTable(
+  "community_post_dismissal",
+  {
+    id: text("id").primaryKey(),
+    postId: text("post_id")
+      .notNull()
+      .references(() => communityPosts.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("community_post_dismissal_post_user_unique").on(table.postId, table.userId),
+  ],
+);
+
 export const communityNotifications = sqliteTable(
   "community_notification",
   {

@@ -4,6 +4,7 @@ import { getDatabase } from "../db/client";
 import {
   communityLikes,
   communityNotifications,
+  communityPostDismissals,
   communityPostReports,
   communityPosts,
   communityReplies,
@@ -34,13 +35,20 @@ post.get("/api/community/posts", optionalSession, async (c) => {
       liked_by_me: user
         ? sql<number>`EXISTS(SELECT 1 FROM community_like WHERE post_id = ${postIdReference} AND user_id = ${user.id})`
         : sql<number>`0`,
+      not_interested_by_me: user
+        ? sql<number>`EXISTS(SELECT 1 FROM community_post_dismissal WHERE post_id = ${postIdReference} AND user_id = ${user.id})`
+        : sql<number>`0`,
     })
     .from(communityPosts)
     .orderBy(desc(communityPosts.createdAt))
     .limit(maxPosts);
 
   return c.json({
-    posts: posts.map((item) => ({ ...item, liked_by_me: Boolean(item.liked_by_me) })),
+    posts: posts.map((item) => ({
+      ...item,
+      liked_by_me: Boolean(item.liked_by_me),
+      not_interested_by_me: Boolean(item.not_interested_by_me),
+    })),
   });
 });
 
@@ -62,13 +70,22 @@ post.get("/api/community/posts/:id", optionalSession, async (c) => {
       liked_by_me: user
         ? sql<number>`EXISTS(SELECT 1 FROM community_like WHERE post_id = ${postIdReference} AND user_id = ${user.id})`
         : sql<number>`0`,
+      not_interested_by_me: user
+        ? sql<number>`EXISTS(SELECT 1 FROM community_post_dismissal WHERE post_id = ${postIdReference} AND user_id = ${user.id})`
+        : sql<number>`0`,
     })
     .from(communityPosts)
     .where(eq(communityPosts.id, postId))
     .limit(1);
 
   if (!item) return c.json({ error: "community post not found" }, 404);
-  return c.json({ post: { ...item, liked_by_me: Boolean(item.liked_by_me) } });
+  return c.json({
+    post: {
+      ...item,
+      liked_by_me: Boolean(item.liked_by_me),
+      not_interested_by_me: Boolean(item.not_interested_by_me),
+    },
+  });
 });
 
 post.post("/feedback", requireSession, async (c) => createPost(c));
@@ -138,6 +155,29 @@ post.post("/api/community/posts/:id/report", requireSession, async (c) => {
   if (!inserted.length) return c.json({ error: "you have already reported this post" }, 409);
 
   return c.json({ message: "post reported" }, 201);
+});
+
+post.post("/api/community/posts/:id/not-interested", requireSession, async (c) => {
+  const postId = c.req.param("id");
+  if (!isValidUUID(postId)) return c.json({ error: "invalid community post ID" }, 400);
+
+  const db = getDatabase(c.env.DB);
+  const [communityPost] = await db
+    .select({ id: communityPosts.id })
+    .from(communityPosts)
+    .where(eq(communityPosts.id, postId))
+    .limit(1);
+  if (!communityPost) return c.json({ error: "community post not found" }, 404);
+
+  const user = c.get("user");
+  if (!user) return c.json({ error: "authentication required" }, 401);
+
+  await db
+    .insert(communityPostDismissals)
+    .values({ id: crypto.randomUUID(), postId, userId: user.id, createdAt: new Date().toISOString() })
+    .onConflictDoNothing();
+
+  return c.json({ message: "post hidden from your community feed" }, 201);
 });
 
 post.post("/api/community/posts/:id/likes", requireSession, async (c) => {
