@@ -9,13 +9,18 @@ export type ContextMenuItem =
       icon?: Component;
       disabled?: boolean;
       danger?: boolean;
+      shortcut?: string;
+      title?: string;
     };
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   x: number;
   y: number;
   items: ContextMenuItem[];
-}>();
+  wide?: boolean;
+}>(), {
+  wide: false,
+});
 
 const emit = defineEmits<{
   close: [];
@@ -50,10 +55,13 @@ onUnmounted(() => {
     <div
       ref="menuElement"
       class="editor-context-menu"
+      :class="{ wide: props.wide }"
       role="menu"
       :style="{
         '--context-menu-x': `${props.x}px`,
         '--context-menu-y': `${props.y}px`,
+        '--context-menu-width': props.wide ? '320px' : '200px',
+        '--context-menu-height-limit': props.wide ? '360px' : '220px',
       }"
       @contextmenu.prevent
     >
@@ -64,11 +72,13 @@ onUnmounted(() => {
           type="button"
           role="menuitem"
           :disabled="item.disabled"
+          :title="item.title"
           :class="{ danger: item.danger }"
           @click="emit('select', item.action); emit('close')"
         >
           <component :is="item.icon" v-if="item.icon" :size="14" aria-hidden="true" />
-          <span>{{ item.label }}</span>
+          <span class="editor-context-menu-label">{{ item.label }}</span>
+          <kbd v-if="item.shortcut">{{ item.shortcut }}</kbd>
         </button>
       </template>
     </div>
@@ -79,11 +89,11 @@ onUnmounted(() => {
 .editor-context-menu {
   position: fixed;
   z-index: 10000;
-  top: clamp(8px, var(--context-menu-y), calc(100vh - 220px));
-  left: clamp(8px, var(--context-menu-x), calc(100vw - 208px));
+  top: clamp(8px, var(--context-menu-y), max(8px, calc(100vh - var(--context-menu-height-limit) - 8px)));
+  left: clamp(8px, var(--context-menu-x), max(8px, calc(100vw - var(--context-menu-width) - 8px)));
   display: grid;
-  width: 200px;
-  max-height: calc(100vh - 16px);
+  width: var(--context-menu-width);
+  max-height: min(calc(100vh - 16px), var(--context-menu-height-limit));
   gap: 2px;
   overflow: auto;
   padding: 5px;
@@ -110,6 +120,17 @@ onUnmounted(() => {
 
 .editor-context-menu button:hover:not(:disabled) {
   background: #373843;
+}
+
+.editor-context-menu-label {
+  min-width: 0;
+  flex: 1;
+}
+
+.editor-context-menu kbd {
+  flex: 0 0 auto;
+  color: #9798a1;
+  font: inherit;
 }
 
 .editor-context-menu button:disabled {

@@ -15,6 +15,7 @@ const definitions = [
   ["CanvasModulate", "Rendering"],
   ["BackBufferCopy", "Rendering"],
   ["CharacterBody2D", "Physics"],
+  ["CharacterController2D", "Input"],
   ["StaticBody2D", "Physics"],
   ["AnimatableBody2D", "Physics"],
   ["RigidBody2D", "Physics"],

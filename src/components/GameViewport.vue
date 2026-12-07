@@ -5,12 +5,17 @@ import { Application } from "pixi.js";
 import { SceneManager } from "../engine/SceneManager";
 import { DemoGameScene } from "../engine/scenes/DemoGameScene";
 import { EmptyEditorScene } from "../engine/scenes/EmptyEditorScene";
+import type { MovementControllerConfig, ViewportTool } from "../engine/scenes/EmptyEditorScene";
 import type { SpriteFrameSettings } from "../engine/spriteFrames";
 
 const host = ref<HTMLDivElement | null>(null);
 const props = withDefaults(
   defineProps<{
     paused?: boolean;
+    running?: boolean;
+    movementControllers?: MovementControllerConfig[];
+    toolMode?: ViewportTool;
+    snapToGrid?: boolean;
     sceneType?: "demo" | "empty";
     gridVisible?: boolean;
     gridSize?: number;
@@ -20,6 +25,10 @@ const props = withDefaults(
   }>(),
   {
     paused: false,
+    running: false,
+    movementControllers: () => [],
+    toolMode: "select",
+    snapToGrid: false,
     sceneType: "demo",
     gridVisible: false,
     gridSize: 32,
@@ -33,7 +42,8 @@ const loadError = ref("");
 const emit = defineEmits<{
   "update:zoom": [zoom: number];
   "node-select": [id: string];
-  "node-move": [position: { id: string; x: number; y: number }];
+  "node-move": [position: { id: string; x: number; y: number; rotation?: number; scale?: number }];
+  "camera-position": [position: { x: number; y: number }];
 }>();
 let application: Application | null = null;
 let manager: SceneManager | null = null;
@@ -113,6 +123,30 @@ function setNodeVisible(id: string, visible: boolean): void {
   emptyScene?.setNodeVisible(id, visible);
 }
 
+function setMovementControllers(controllers: MovementControllerConfig[]): void {
+  emptyScene?.setMovementControllers(controllers);
+}
+
+function setToolMode(mode: ViewportTool): void {
+  emptyScene?.setToolMode(mode);
+}
+
+function setSnapToGrid(enabled: boolean): void {
+  emptyScene?.setSnapToGrid(enabled);
+}
+
+function setCameraPosition(x: number, y: number): void {
+  emptyScene?.setCameraPosition(x, y);
+}
+
+function resetView(): void {
+  emptyScene?.resetView();
+}
+
+function setZoom(zoom: number): void {
+  emptyScene?.setZoom(zoom);
+}
+
 function clearImageAsset(id: string): void {
   emptyScene?.clearImageAsset(id);
 }
@@ -148,6 +182,12 @@ defineExpose({
   setImageFrame,
   setImageAnimation,
   setNodeVisible,
+  setMovementControllers,
+  setToolMode,
+  setSnapToGrid,
+  setCameraPosition,
+  resetView,
+  setZoom,
   clearImageAsset,
   removeEditorNode,
   reparentEditorNode,
@@ -187,6 +227,27 @@ watch(
   (paused) => {
     manager?.setPaused(paused);
   },
+);
+
+watch(
+  () => props.running,
+  (running) => emptyScene?.setRunning(running),
+);
+
+watch(
+  () => props.movementControllers,
+  (controllers) => emptyScene?.setMovementControllers(controllers),
+  { deep: true },
+);
+
+watch(
+  () => props.toolMode,
+  (mode) => emptyScene?.setToolMode(mode),
+);
+
+watch(
+  () => props.snapToGrid,
+  (enabled) => emptyScene?.setSnapToGrid(enabled),
 );
 
 watch(
@@ -249,7 +310,8 @@ onMounted(async () => {
         ? new EmptyEditorScene(
             (zoom) => emit("update:zoom", zoom),
             (id) => emit("node-select", id),
-            (id, x, y) => emit("node-move", { id, x, y }),
+            (id, x, y, rotation, scale) => emit("node-move", { id, x, y, rotation, scale }),
+            (position) => emit("camera-position", position),
           )
         : new DemoGameScene();
     manager = sceneManager;
@@ -260,6 +322,10 @@ onMounted(async () => {
       scene.setGridVisible(props.gridVisible);
       scene.setGridSize(props.gridSize);
       scene.setZoom(props.zoom);
+      scene.setMovementControllers(props.movementControllers);
+      scene.setToolMode(props.toolMode);
+      scene.setSnapToGrid(props.snapToGrid);
+      scene.setRunning(props.running);
     }
     sceneManager.setScene(scene);
     if (scene instanceof EmptyEditorScene) {

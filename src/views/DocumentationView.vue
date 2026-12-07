@@ -1,5 +1,12 @@
 <script setup>
-import { ArrowLeft, ArrowRight, Gamepad2, Grid2X2, Image, Map, MessageCircle, Palette, Save, Sparkles, Users } from "@lucide/vue";
+import { computed, ref } from "vue";
+import { ArrowLeft, ArrowRight, Gamepad2, Grid2X2, Image, Layers, Map, MessageCircle, Palette, Save, Search, Sparkles, Users } from "@lucide/vue";
+import { NODE_CATALOG } from "../gameEngine/nodeCatalog.js";
+import {
+  EDITOR_IMPLEMENTED_METHODS,
+  NODE_DESCRIPTIONS,
+  NODE_METHOD_DESCRIPTIONS,
+} from "../gameEngine/nodeDocumentation.js";
 
 const guides = [
   { id: "slicer", title: "Slice a sprite sheet", icon: Grid2X2 },
@@ -8,9 +15,30 @@ const guides = [
   { id: "map", title: "Build a tile map", icon: Map },
   { id: "background", title: "Remove a background", icon: Image },
   { id: "game-engine", title: "Use the 2D Game Engine", icon: Gamepad2 },
+  { id: "node-reference", title: "2D nodes and functions", icon: Layers },
   { id: "community", title: "Visit the Community", icon: MessageCircle },
   { id: "files", title: "Save and export", icon: Save },
 ];
+
+const nodeQuery = ref("");
+const nodeCategory = ref("all");
+const nodeCategories = computed(() => [...new Set(NODE_CATALOG.map((node) => node.category))]);
+const documentedNodes = computed(() => {
+  const query = nodeQuery.value.trim().toLowerCase();
+  return NODE_CATALOG.filter((node) => {
+    if (nodeCategory.value !== "all" && node.category !== nodeCategory.value) return false;
+    if (!query) return true;
+    const description = NODE_DESCRIPTIONS[node.type] ?? "";
+    const searchable = [
+      node.type,
+      node.category,
+      description,
+      ...(node.definition.methods ?? []),
+      ...(node.definition.properties ?? []),
+    ].join(" ").toLowerCase();
+    return searchable.includes(query);
+  });
+});
 </script>
 
 <template>
@@ -81,24 +109,86 @@ const guides = [
           <span class="guide-number">06</span>
           <h2>Use the 2D Game Engine</h2>
           <ol>
-            <li>Start a new scene and create a <code>Node2D</code> root, or pick another root with <strong>Other Node</strong>.</li>
-            <li>Add child nodes from the scene tree. Use the <strong>Import</strong> tab to bring an image into the shared asset library, then add it to the scene.</li>
-            <li>Select a node to edit its properties in the Inspector. Use <strong>Run Scene</strong> to preview the scene and <strong>Download Scene JSON</strong> to save it.</li>
+            <li>Keep multiple scenes open in the tab bar. Use the plus button or <strong>New Scene</strong> to create an independent tab; opening a <code>.scene.json</code> or clicking a saved scene in FileSystem opens it in its own tab. To start fresh, create a root such as <code>Node2D</code>. Right-click a node to add a child, duplicate it, or delete it with its descendants.</li>
+            <li>Import images from the FileSystem panel, drop image files onto it, or drag an asset onto the viewport or a scene node. Click an image asset's plus button to add it under the selected node.</li>
+            <li>Select a <code>Sprite2D</code> or <code>AnimatedSprite2D</code> and open <strong>Cut Sprite Sheet</strong> in the Inspector. Set rows and columns, select a frame, and adjust left, top, right, and bottom margins plus horizontal and vertical spacing. Uneven pixel divisions are distributed across frames.</li>
+            <li>Use the Sprite Sheet dock to preview and select frames. For <code>AnimatedSprite2D</code>, set the animation FPS and enable viewport preview.</li>
+            <li>Use the viewport toolbar to select, move, rotate, or scale nodes. Enable snapping to align transforms to the grid; scroll to zoom, drag empty space or use the middle mouse button to pan, and use the viewport scrollbars to navigate.</li>
+            <li>Right-click the viewport to add a node at the cursor, instantiate a scene into the current scene, or move the selected node to that position.</li>
+            <li>For keyboard movement, add a <code>CharacterBody2D</code>, add a <code>CharacterController2D</code> as its child, and set its speed and movement keys in the Inspector. Hold the keys while <strong>Run Scene</strong> is active.</li>
+            <li>Select any node and use its <strong>Script</strong> reference in the Inspector, or right-click it and choose <strong>Add Script</strong>. Edit the JavaScript file in the Script editor; connect an <code>AnimatedSprite2D</code> to generate an import. Scripts are saved but not executed.</li>
+            <li>Use <strong>Run Scene</strong> to preview the scene and <strong>Download Scene JSON</strong> to save a portable scene bundle.</li>
           </ol>
+          <p><strong>Remove image</strong> in the Sprite Inspector unassigns a texture but keeps its project file. The trash button in the FileSystem deletes the image asset and clears it from nodes that use it.</p>
+          <p>Scene JSON bundles image data used by the scene. Opening it restores those images to the current browser's project asset library; clicking a saved scene in FileSystem opens it too.</p>
           <p>Scenes start without a <code>Camera2D</code>; add one from the node picker when your scene needs a camera.</p>
         </section>
 
-        <section id="community">
+        <section id="node-reference">
           <span class="guide-number">07</span>
+          <h2>2D node and function reference</h2>
+          <p>Browse all {{ NODE_CATALOG.length }} node types in the editor catalog. Expand a node to see its purpose, declared functions, and properties.</p>
+          <p class="node-reference-note">
+            <strong>Implementation status:</strong> “Editor action” functions are connected to scene-tree operations. Other node-specific functions and properties are catalog references only; they are not yet callable from scripts or backed by full Godot node behavior.
+          </p>
+
+          <div class="node-reference-filters">
+            <label class="node-search">
+              <Search :size="14" aria-hidden="true" />
+              <input v-model="nodeQuery" type="search" aria-label="Search node types and functions" placeholder="Search nodes, functions, or properties" />
+            </label>
+            <label class="node-category-filter">
+              <span>Category</span>
+              <select v-model="nodeCategory" aria-label="Filter node category">
+                <option value="all">All categories</option>
+                <option v-for="category in nodeCategories" :key="category" :value="category">{{ category }}</option>
+              </select>
+            </label>
+          </div>
+          <p class="node-result-count">Showing {{ documentedNodes.length }} of {{ NODE_CATALOG.length }} node types</p>
+
+          <div class="node-reference-list">
+            <details v-for="node in documentedNodes" :key="node.type" class="node-reference-card">
+              <summary>
+                <strong>{{ node.type }}</strong>
+                <span>{{ node.category }}</span>
+              </summary>
+              <p>{{ NODE_DESCRIPTIONS[node.type] ?? "A node type listed in the editor catalog." }}</p>
+
+              <h3>Functions</h3>
+              <dl class="node-method-list">
+                <div v-for="method in node.definition.methods ?? []" :key="method">
+                  <dt>
+                    <code>{{ method }}()</code>
+                    <small :class="{ implemented: EDITOR_IMPLEMENTED_METHODS.has(method) }">
+                      {{ EDITOR_IMPLEMENTED_METHODS.has(method) ? "Editor action" : "Catalog reference" }}
+                    </small>
+                  </dt>
+                  <dd>{{ NODE_METHOD_DESCRIPTIONS[method] ?? "Declared in the node catalog; no runtime behavior is currently provided." }}</dd>
+                </div>
+              </dl>
+
+              <h3>Declared properties</h3>
+              <div class="node-property-list">
+                <code v-for="property in node.definition.properties ?? []" :key="property">{{ property }}</code>
+              </div>
+            </details>
+            <p v-if="!documentedNodes.length" class="node-no-results">No node types match this search.</p>
+          </div>
+        </section>
+
+        <section id="community">
+          <span class="guide-number">08</span>
           <h2>Visit the Community</h2>
           <p>Choose <strong>Community</strong> in the Dashboard sidebar to browse public posts and discussions. Sign in to use account features such as liking posts, replying, and submitting reports.</p>
         </section>
 
         <section id="files">
-          <span class="guide-number">08</span>
+          <span class="guide-number">09</span>
           <h2>Save and export</h2>
-          <p>Image processing and exports happen in your browser. Project files are saved where you choose; drafts, palettes, and editor preferences stay in this browser. Export important work so you have a backup.</p>
-          <p>For keyboard and canvas controls, use <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd> to undo. Scroll to zoom and middle-mouse drag to pan.</p>
+          <p>Image processing happens in your browser. Game Engine image assets are stored in the browser's project asset library; use the FileSystem trash button to delete an image or export/download project data for a backup. Scene JSON bundles referenced images, so it can be opened in another browser.</p>
+          <p>Other project files are saved where you choose; drafts, palettes, and editor preferences stay in this browser. Export important work so you have a backup.</p>
+          <p>For keyboard and canvas controls, use <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd> to undo, <kbd>Esc</kbd> to close a context menu, scroll to zoom, and middle-mouse drag or drag empty viewport space to pan. Right-click nodes or the viewport for editor actions.</p>
         </section>
       </article>
     </div>
@@ -162,6 +252,121 @@ const guides = [
 .docs-article code { padding: 2px 5px; }
 .docs-article kbd { padding: 2px 5px; }
 
+.node-reference-note {
+  padding: 12px 14px;
+  border: 1px solid #f0bf5a35;
+  border-radius: 7px;
+  background: #e9b64d0b;
+  font-size: 11px;
+}
+
+.node-reference-note strong { color: #f0d99d; }
+
+.node-reference-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 250px);
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.node-search,
+.node-category-filter {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid #343543;
+  border-radius: 6px;
+  background: #171820;
+  color: #9999a8;
+}
+
+.node-search input,
+.node-category-filter select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #e8e8ec;
+  font: inherit;
+  font-size: 11px;
+}
+
+.node-search input::placeholder { color: #777987; }
+.node-category-filter span { flex: 0 0 auto; font-size: 10px; }
+.node-category-filter select option { background: #171820; }
+.node-result-count { color: #898b99 !important; font-size: 10px; }
+
+.node-reference-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.node-reference-card {
+  overflow: hidden;
+  border: 1px solid #30313c;
+  border-radius: 6px;
+  background: #15161d;
+}
+
+.node-reference-card summary {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 11px;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.node-reference-card summary strong { color: #e6e2f1; font-size: 11px; }
+.node-reference-card summary span { color: #9798a6; font-size: 9px; }
+.node-reference-card > p,
+.node-reference-card > h3,
+.node-method-list,
+.node-property-list { margin-right: 14px; margin-left: 32px; }
+.node-reference-card > p { font-size: 11px; }
+.node-reference-card > h3 { margin-top: 15px; margin-bottom: 6px; color: #d3c5ff; font-size: 10px; }
+
+.node-method-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.node-method-list > div {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.8fr) minmax(0, 1.2fr);
+  gap: 5px 12px;
+}
+
+.node-method-list dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.node-method-list dt code { color: #d8d1ea; }
+.node-method-list dt small { color: #dbb969; font-size: 8px; }
+.node-method-list dt small.implemented { color: #8ed3ae; }
+.node-method-list dd { margin: 0; color: #a6a7b3; font-size: 10px; }
+
+.node-property-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+  margin-bottom: 15px;
+}
+
+.node-property-list code { font-size: 9px; }
+.node-no-results { padding: 10px; color: #a6a7b3; }
+
 .docs-footer { display: flex; max-width: 1080px; align-items: center; justify-content: space-between; gap: 15px; margin: 0 auto; padding: 23px 0 12px; color: #9695a4; font-size: 11px; }
 .docs-footer a { display: inline-flex; align-items: center; gap: 6px; color: #c4b5fd; font-weight: 650; text-decoration: none; }
 .docs-footer a:hover { color: #fff; }
@@ -173,6 +378,8 @@ const guides = [
   .docs-layout { grid-template-columns: 1fr; gap: 28px; }
   .docs-toc { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
   .docs-toc strong { grid-column: 1 / -1; }
+  .node-reference-filters { grid-template-columns: 1fr; }
+  .node-method-list > div { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 430px) {

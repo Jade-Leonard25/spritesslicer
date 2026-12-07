@@ -7,6 +7,7 @@ export type AssetKind =
   | "background"
   | "scene"
   | "animation"
+  | "script"
   | "other";
 
 export interface AssetMetadata {
@@ -61,6 +62,8 @@ function inferMimeType(name: string): string {
     bmp: "image/bmp",
     svg: "image/svg+xml",
     json: "application/json",
+    js: "text/javascript",
+    mjs: "text/javascript",
     slcmap: "application/json",
   };
   return mimeTypes[extension ?? ""] ?? "application/octet-stream";

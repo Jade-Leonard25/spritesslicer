@@ -6,6 +6,17 @@ import { getSpriteFrameRect, type SpriteFrameSettings } from "../spriteFrames";
 const WORLD_WIDTH = 3200;
 const WORLD_HEIGHT = 2400;
 
+export interface MovementControllerConfig {
+  targetId: string;
+  moveUp: string;
+  moveDown: string;
+  moveLeft: string;
+  moveRight: string;
+  movementSpeed: number;
+}
+
+export type ViewportTool = "select" | "move" | "rotate" | "scale";
+
 async function loadPixiTexture(imageUrl: string): Promise<Texture> {
   const image = new Image();
   image.src = imageUrl;
@@ -54,11 +65,39 @@ export class EmptyEditorScene extends Scene {
   private gridSize = 32;
   private draggedSpriteId: string | null = null;
   private dragOffset = { x: 0, y: 0 };
+  private activeTool: ViewportTool = "select";
+  private snapToGrid = false;
+  private dragStartPoint = { x: 0, y: 0 };
+  private dragRotation = 0;
+  private dragScale = 1;
+  private movementControllers: MovementControllerConfig[] = [];
+  private pressedKeys = new Set<string>();
+  private running = false;
+  private readonly handleMovementKeyDown = (event: KeyboardEvent): void => {
+    if (!this.running || this.isEditableTarget(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (!this.isMovementKey(key)) return;
+    this.pressedKeys.add(key);
+    event.preventDefault();
+  };
+  private readonly handleMovementKeyUp = (event: KeyboardEvent): void => {
+    this.pressedKeys.delete(event.key.toLowerCase());
+  };
+  private readonly clearPressedKeys = (): void => {
+    this.pressedKeys.clear();
+  };
 
   public constructor(
     private readonly onZoomChange?: (zoom: number) => void,
     private readonly onNodeSelect?: (id: string) => void,
-    private readonly onNodeMove?: (id: string, x: number, y: number) => void,
+    private readonly onNodeMove?: (
+      id: string,
+      x: number,
+      y: number,
+      rotation?: number,
+      scale?: number,
+    ) => void,
+    private readonly onCameraMove?: (position: { x: number; y: number }) => void,
   ) {
     super();
   }
@@ -81,7 +120,7 @@ export class EmptyEditorScene extends Scene {
     );
     this.drawGrid();
 
-    this.camera = new Camera(app, this.worldContainer, this.onZoomChange);
+    this.camera = new Camera(app, this.worldContainer, this.onZoomChange, this.onCameraMove);
     this.camera.setBounds(-WORLD_WIDTH / 2, -WORLD_HEIGHT / 2, WORLD_WIDTH, WORLD_HEIGHT);
     this.camera.setPosition(0, 0);
   }
@@ -106,10 +145,67 @@ export class EmptyEditorScene extends Scene {
         spacingY: image.spacingY,
       });
     }
+    if (!this.running || !this.pressedKeys.size) return;
+    const elapsed = Math.min(Math.max(dt, 0), 0.1);
+    for (const controller of this.movementControllers) {
+      const target = this.nodeContainers.get(controller.targetId);
+      if (!target || target.destroyed) continue;
+      const horizontal =
+        Number(this.isPressed(controller.moveRight)) - Number(this.isPressed(controller.moveLeft));
+      const vertical =
+        Number(this.isPressed(controller.moveDown)) - Number(this.isPressed(controller.moveUp));
+      if (horizontal === 0 && vertical === 0) continue;
+      const length = Math.hypot(horizontal, vertical);
+      target.x += (horizontal / length) * controller.movementSpeed * elapsed;
+      target.y += (vertical / length) * controller.movementSpeed * elapsed;
+      this.onNodeMove?.(controller.targetId, target.x, target.y);
+    }
+  }
+
+  public setMovementControllers(controllers: MovementControllerConfig[]): void {
+    this.movementControllers = controllers.filter(
+      (controller) =>
+        Number.isFinite(controller.movementSpeed) &&
+        controller.movementSpeed >= 1 &&
+        controller.movementSpeed <= 2000 &&
+        this.nodeContainers.has(controller.targetId),
+    );
+    this.pressedKeys.clear();
+  }
+
+  public setRunning(running: boolean): void {
+    if (this.running === running) return;
+    this.running = running;
+    this.pressedKeys.clear();
+    if (running) {
+      window.addEventListener("keydown", this.handleMovementKeyDown);
+      window.addEventListener("keyup", this.handleMovementKeyUp);
+      window.addEventListener("blur", this.clearPressedKeys);
+    } else {
+      window.removeEventListener("keydown", this.handleMovementKeyDown);
+      window.removeEventListener("keyup", this.handleMovementKeyUp);
+      window.removeEventListener("blur", this.clearPressedKeys);
+    }
   }
 
   public setGridVisible(visible: boolean): void {
     this.grid.visible = visible;
+  }
+
+  public setToolMode(mode: ViewportTool): void {
+    this.activeTool = mode;
+    for (const [id, node] of this.nodeContainers) {
+      if (node.destroyed) continue;
+      node.cursor = mode === "select" ? "pointer" : "grab";
+      if (this.draggedSpriteId === id) {
+        this.draggedSpriteId = null;
+        node.cursor = mode === "select" ? "pointer" : "grab";
+      }
+    }
+  }
+
+  public setSnapToGrid(enabled: boolean): void {
+    this.snapToGrid = enabled;
   }
 
   public setCameraMode(mode: "follow" | "free"): void {
@@ -128,6 +224,15 @@ export class EmptyEditorScene extends Scene {
 
   public setZoom(zoom: number): void {
     this.camera?.setZoom(zoom);
+  }
+
+  public setCameraPosition(x: number, y: number): void {
+    this.camera?.setPosition(x, y);
+  }
+
+  public resetView(): void {
+    this.camera?.setPosition(0, 0);
+    this.camera?.resetZoom();
   }
 
   public screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
@@ -409,6 +514,7 @@ export class EmptyEditorScene extends Scene {
   }
 
   protected override onDestroy(): void {
+    this.setRunning(false);
     void this.clearEditorNodes().catch((error: unknown) => {
       console.error("Could not release imported scene textures:", error);
     });
@@ -440,30 +546,81 @@ export class EmptyEditorScene extends Scene {
 
   private bindNodeInteraction(id: string, node: Container): void {
     node.eventMode = "static";
-    node.cursor = "grab";
+    node.cursor = "pointer";
     node.on("pointerdown", (event) => {
+      if (event.button !== 0) return;
       const pointer = node.parent?.toLocal(event.global);
       if (!pointer) return;
-      this.draggedSpriteId = id;
-      this.dragOffset = { x: node.x - pointer.x, y: node.y - pointer.y };
-      node.cursor = "grabbing";
       this.onNodeSelect?.(id);
       event.preventDefault();
       event.stopPropagation();
+      if (this.activeTool === "select") return;
+      this.draggedSpriteId = id;
+      this.dragOffset = { x: node.x - pointer.x, y: node.y - pointer.y };
+      this.dragStartPoint = pointer;
+      this.dragRotation = node.rotation;
+      this.dragScale = node.scale.x;
+      node.cursor = "grabbing";
     });
     node.on("globalpointermove", (event) => {
       if (this.draggedSpriteId !== id) return;
       const pointer = node.parent?.toLocal(event.global);
       if (!pointer) return;
-      node.position.set(pointer.x + this.dragOffset.x, pointer.y + this.dragOffset.y);
-      this.onNodeMove?.(id, node.x, node.y);
+      if (this.activeTool === "move") {
+        let x = pointer.x + this.dragOffset.x;
+        let y = pointer.y + this.dragOffset.y;
+        if (this.snapToGrid) {
+          const parent = node.parent;
+          if (parent) {
+            const worldPosition = this.worldContainer.toLocal(parent.toGlobal({ x, y }));
+            const snappedWorld = {
+              x: Math.round(worldPosition.x / this.gridSize) * this.gridSize,
+              y: Math.round(worldPosition.y / this.gridSize) * this.gridSize,
+            };
+            const localPosition = parent.toLocal(this.worldContainer.toGlobal(snappedWorld));
+            x = localPosition.x;
+            y = localPosition.y;
+          }
+        }
+        node.position.set(x, y);
+      } else if (this.activeTool === "rotate") {
+        let rotation = this.dragRotation + (pointer.x - this.dragStartPoint.x) * 0.01;
+        if (this.snapToGrid) {
+          const step = Math.PI / 12;
+          rotation = Math.round(rotation / step) * step;
+        }
+        node.rotation = rotation;
+      } else if (this.activeTool === "scale") {
+        const scale = Math.max(0.05, Math.min(20, this.dragScale + (pointer.x - this.dragStartPoint.x) / 100));
+        const snappedScale = this.snapToGrid ? Math.round(scale * 10) / 10 : scale;
+        node.scale.set(Math.max(0.05, snappedScale));
+      }
+      this.onNodeMove?.(id, node.x, node.y, (node.rotation * 180) / Math.PI, node.scale.x);
     });
     const finishDrag = () => {
       if (this.draggedSpriteId !== id) return;
       this.draggedSpriteId = null;
-      node.cursor = "grab";
+      node.cursor = this.activeTool === "select" ? "pointer" : "grab";
     };
     node.on("pointerup", finishDrag);
     node.on("pointerupoutside", finishDrag);
+  }
+
+  private isMovementKey(key: string): boolean {
+    return this.movementControllers.some((controller) =>
+      [controller.moveUp, controller.moveDown, controller.moveLeft, controller.moveRight]
+        .some((binding) => binding.trim().toLowerCase() === key),
+    );
+  }
+
+  private isPressed(binding: string): boolean {
+    return this.pressedKeys.has(binding.trim().toLowerCase());
+  }
+
+  private isEditableTarget(target: EventTarget | null): boolean {
+    return (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select"))
+    );
   }
 }

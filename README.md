@@ -11,7 +11,7 @@ The app is built with Vue 3 and Vite. Image and map editing runs in the browser,
 - **Sprite animator** — Animate included slicer frames, reorder them, preview playback, set frame duration, and export a horizontal PNG spritesheet.
 - **Map creator** — Build top-down maps from image tile atlases. Paint, erase, fill, and sample tiles across layers; add, select, hide, or delete layers; preview the result in a read-only isometric view; save the map or export it as PNG.
 - **Background remover** — Remove a flat background connected to the image edges, adjust color tolerance and alpha cutoff, optionally trim dark fringe, and export a transparent PNG.
-- **2D Game Engine** — Build and preview scenes in a familiar editor workflow. No account is required to use any workspace.
+- **2D Game Engine** — Build 2D scene trees across multiple open scene tabs, import and place image assets, cut sprite sheets, preview sprite animation, and configure keyboard movement for `CharacterBody2D`. The viewport includes select, move, rotate, scale, grid snapping, zoom, panning, and right-click actions to add or instantiate nodes at a position. The editor catalog contains 107 Godot-style node types; most type-specific APIs are reference metadata rather than implemented runtime behavior.
 
 ### Image limits
 
@@ -73,9 +73,22 @@ Choose **Map creator**, import a tile atlas, set its source tile dimensions, and
 
 Choose **Background remover**, open an image, adjust tolerance and alpha cutoff, and optionally enable dark-fringe trimming. Removal starts at the image edges, so matching color enclosed by the artwork is preserved. Export the result as a transparent PNG.
 
+### Use the 2D game engine
+
+1. Open a `.scene.json` from **File → Open Scene JSON**, or click a saved scene in FileSystem. To start fresh, create a root node before adding children. Right-click empty Scene-panel space to create a root; right-click a node to add a child, duplicate it, or delete it and its descendants.
+2. Import image files from the FileSystem panel or drop them into the asset area. Drag an asset to the viewport or a scene node, or click its plus button to place it under the selected node.
+3. Select a `Sprite2D` or `AnimatedSprite2D`, then choose **Cut Sprite Sheet** in the Inspector. Configure rows, columns, the selected frame, four independent margins, and horizontal/vertical spacing. Uneven pixel divisions distribute their remainder across frames.
+4. Use the Sprite Sheet and Animation docks to inspect frames. `AnimatedSprite2D` can preview frames in the viewport at the configured FPS.
+5. To preview keyboard movement, add a `CharacterBody2D`, add a `CharacterController2D` beneath it, then configure the movement keys and speed in the Inspector. Hold the keys while **Run Scene** is active.
+6. Select a node and choose **Attach Script** in the Inspector or right-click it and choose **Add Script**. Scripts are JavaScript files in the browser FileSystem and are included in Scene JSON. Connect an `AnimatedSprite2D` from the Script editor to generate an import line.
+7. **Remove image** unassigns a texture while keeping the project asset. The FileSystem trash button deletes the image asset and clears references to it from scene nodes.
+
+The **2D node and function reference** in `/documentation` lists all catalogued node types, their declared functions, and properties. Functions labeled **Editor action** are wired to scene-tree operations. `CharacterController2D` movement and sprite animation previews run in the editor. JavaScript scripts can be edited and saved, but are not executed yet. Downloaded Scene JSON bundles its referenced images and scripts; opening the file restores them to the browser's project asset library.
+
 ## Files, accounts, and privacy
 
 - `.slc` slicer projects and `.slcmap` maps are JSON-based files saved where you choose. A project stores its source image in the project data.
+- The 2D Game Engine stores imported image assets in browser project storage. Downloaded Scene JSON bundles the images referenced by its nodes, and opening it restores them to the current browser's asset library. Saved scene bundles are also available to open from the FileSystem when they fit the asset library's size limit.
 - Sprite drafts and the sprite palette are stored in this app’s local browser storage.
 - Better Auth on the Hono Worker manages email/password, Google, and GitHub sign-in. Auth users and sessions are stored in D1; the Vue app keeps its bearer token in session storage. OAuth uses a short-lived, single-use handoff code so the flow works across the dashboard and Worker domains. Existing Go accounts are not migrated and must register again. The existing Neon database and its data are left untouched.
 - The Hono API and Drizzle/D1 manage feedback reports, community posts, comments, nested replies, likes, and notifications. Existing community records in Neon are not automatically copied to D1.
@@ -86,9 +99,10 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 ## Keyboard and canvas controls
 
 - **Ctrl/Cmd + Z** — Undo in the slicer, sprite creator, map creator, and background remover. The animator uses it to undo frame-order or duration changes.
-- **Esc** — Close the map view dialog or map context menu.
+- **Esc** — Close the map view dialog, map context menu, or editor context menu.
+- **Right-click** — Open node actions in the Scene panel or use the viewport menu to add a node, instantiate a scene, or move the selected node at the cursor.
 - **Scroll wheel** — Zoom the active canvas.
-- **Middle mouse drag** — Pan a canvas.
+- **Middle mouse drag** — Pan the 2D viewport; dragging empty viewport space also pans.
 
 ## Community and deployment
 

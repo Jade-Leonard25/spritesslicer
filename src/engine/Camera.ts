@@ -39,10 +39,11 @@ export class Camera {
   private destroyed = false;
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (!this.dragEnabled || event.button !== 0 || event.defaultPrevented) return;
+    if (!this.dragEnabled || (event.button !== 0 && event.button !== 1) || event.defaultPrevented) return;
     this.dragging = true;
     this.activePointerId = event.pointerId;
     this.previousPointer = this.eventPosition(event);
+    event.preventDefault();
     this.app.canvas.focus({ preventScroll: true });
     this.app.canvas.setPointerCapture(event.pointerId);
   };
@@ -55,6 +56,7 @@ export class Camera {
     this.previousPointer = position;
     this.clampCenter();
     this.applyTransform();
+    this.onPositionChange?.({ ...this.center });
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
@@ -81,12 +83,14 @@ export class Camera {
     this.center.y = worldPoint.y - (pointer.y - this.screenHeight / 2) / this.zoom;
     this.clampCenter();
     this.applyTransform();
+    this.onPositionChange?.({ ...this.center });
   };
 
   public constructor(
     private readonly app: Application,
     private readonly world: Container,
     private readonly onZoomChange?: (zoom: number) => void,
+    private readonly onPositionChange?: (position: Point) => void,
   ) {
     const canvas = this.app.canvas;
     canvas.addEventListener("pointerdown", this.onPointerDown);
@@ -123,6 +127,11 @@ export class Camera {
     this.center = { x, y };
     this.clampCenter();
     this.applyTransform();
+    this.onPositionChange?.({ ...this.center });
+  }
+
+  public getPosition(): Point {
+    return { ...this.center };
   }
 
   public setDragEnabled(enabled: boolean): void {
@@ -144,6 +153,7 @@ export class Camera {
     this.bounds = { x, y, width, height };
     this.clampCenter();
     this.applyTransform();
+    this.onPositionChange?.({ ...this.center });
   }
 
   public setZoom(zoom: number): void {
@@ -152,6 +162,7 @@ export class Camera {
     this.clampCenter();
     this.applyTransform();
     this.onZoomChange?.(this.zoom);
+    this.onPositionChange?.({ ...this.center });
   }
 
   public resetZoom(): void {
