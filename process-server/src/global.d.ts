@@ -5,6 +5,7 @@ declare global {
     id: string;
     email: string;
     name: string;
+    username: string | null;
   }
 
   interface ApiEnv {

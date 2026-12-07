@@ -56,6 +56,28 @@ export async function updateDashboardUserName(name) {
   return user;
 }
 
+export async function saveDashboardProfile(name, username) {
+  const token = getDashboardAccessToken();
+  const response = await fetch(`${getProcessApiUrl()}/api/account/profile`, {
+    method: "POST",
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+    body: JSON.stringify({ name, username }),
+    cache: "no-store",
+  });
+  const result = await readAuthResponse(response);
+  if (!response.ok) {
+    throw new Error(result?.error || `Profile update failed (${response.status}).`);
+  }
+
+  const user = await getDashboardSession(true);
+  if (!user) throw new Error("Profile was updated, but the account session could not be refreshed.");
+  return user;
+}
+
 export async function getDashboardSession(force = false) {
   if (!force && cachedAt && Date.now() - cachedAt < cacheDuration) return cachedUser;
   if (sessionRequest) return sessionRequest;

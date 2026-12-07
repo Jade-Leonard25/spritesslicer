@@ -455,7 +455,7 @@ async function submitCommunityPost() {
 
     const createdPost = {
       id: result.id,
-      username: user.value.name,
+      username: user.value.username || user.value.name,
       problem_type: addPostType.value,
       complaint: addPostComplaint.value.trim(),
       created_at: new Date().toISOString(),
@@ -877,6 +877,9 @@ function typeLabel(value) {
                 <RouterLink class="portal-menu-item" role="menuitem" to="/dashboard" @click="accountMenuOpen = false">
                   <UserRound :size="15" aria-hidden="true" />Open studio
                 </RouterLink>
+                <RouterLink class="portal-menu-item" role="menuitem" to="/profile" @click="accountMenuOpen = false">
+                  <UserRound :size="15" aria-hidden="true" />Edit profile
+                </RouterLink>
                 <button type="button" class="portal-menu-item" role="menuitem" @click="signOut">
                   <LogOut :size="15" aria-hidden="true" />Sign out
                 </button>
@@ -1074,7 +1077,7 @@ function typeLabel(value) {
           aria-label="Close dialog"
           :disabled="addingPost"
           @click="closeAddPostDialog"
-        >×</button>
+        ><X :size="15" aria-hidden="true" /></button>
       </header>
       <form class="add-post-form" @submit.prevent="submitCommunityPost">
         <label>
@@ -1132,7 +1135,7 @@ function typeLabel(value) {
           aria-label="Close dialog"
           :disabled="Boolean(deletePostTarget && deletingPosts.has(deletePostTarget.id))"
           @click="closeDeletePostDialog"
-        >×</button>
+        ><X :size="15" aria-hidden="true" /></button>
       </header>
       <p class="delete-post-copy">This permanently deletes the post and its replies. This action can’t be undone.</p>
       <p v-if="deletePostError" class="add-post-error" role="alert">{{ deletePostError }}</p>
@@ -1161,7 +1164,7 @@ function typeLabel(value) {
             <p class="eyebrow">COMMUNITY SAFETY</p>
             <h2 id="report-post-title">Report this post</h2>
           </div>
-          <button type="button" class="report-modal-close" aria-label="Close report dialog" @click="closeReportDialog">×</button>
+          <button type="button" class="report-modal-close" aria-label="Close report dialog" @click="closeReportDialog"><X :size="15" aria-hidden="true" /></button>
         </header>
         <p class="report-post-preview">{{ reportPost.complaint }}</p>
         <form @submit.prevent="submitPostReport">
@@ -1313,7 +1316,7 @@ function typeLabel(value) {
   letter-spacing: .16em;
 }
 
-h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
+h1 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .community-heading p:not(.eyebrow) { margin: 7px 0 0; color: #aaaab7; }
 .community-heading :deep(.new-report) { border-color: #9c83e7; background: #b7a0ff; color: #14121b; font-weight: 650; }
 .community-heading :deep(.new-report:hover) { background: #c4b4ff; }
@@ -1363,11 +1366,11 @@ h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .post-menu-button { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 7px; background: transparent; color: #a9a7b4; font-size: 20px; line-height: 1; cursor: pointer; }
 .post-menu-button:hover, .post-menu-button[aria-expanded="true"] { background: #292a35; color: #fff; }
 .post-menu { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; width: 210px; padding: 5px; border: 1px solid #393a46; border-radius: 9px; background: #1b1c24; box-shadow: 0 14px 36px #0009; }
-.post-menu button { display: block; width: 100%; min-height: 36px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: #d7d5df; font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
+.post-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: #d7d5df; font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
 .post-menu button:hover { background: #292a35; color: #fff; }
 .post-message { margin: 15px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .post-actions { gap: 16px; border-top: 1px solid #2a2b35; padding-top: 10px; }
-.post-actions button { padding: 4px 6px; border: 0; background: transparent; color: #a9a9b5; font: inherit; font-size: 12px; cursor: pointer; }
+.post-actions button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 6px; border: 0; background: transparent; color: #a9a9b5; font: inherit; font-size: 12px; cursor: pointer; }
 .post-actions button:disabled { cursor: wait; opacity: .7; }
 .post-actions button:hover, .post-actions button.liked { color: #ff8f9c; }
 .sign-in-hint { margin-left: auto; color: #848492; font-size: 10px; }
@@ -1382,7 +1385,7 @@ h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .report-modal { width: min(480px, 100%); padding: 18px; border: 1px solid #41414d; border-radius: 12px; background: #191a22; box-shadow: 0 24px 70px #000b; }
 .report-modal header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .report-modal h2 { margin: 0; font-size: 20px; }
-.report-modal-close { width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: #aaaab7; font-size: 20px; cursor: pointer; }
+.report-modal-close { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 7px; background: transparent; color: #aaaab7; cursor: pointer; }
 .report-modal-close:hover { background: #292a35; color: #fff; }
 .report-post-preview { max-height: 88px; overflow: auto; margin: 14px 0; padding: 10px; border: 1px solid #30313b; border-radius: 8px; background: #121319; color: #bbb9c5; font-size: 11px; }
 .report-modal form { display: grid; gap: 12px; }

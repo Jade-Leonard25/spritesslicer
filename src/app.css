@@ -50,7 +50,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .collapsed-actions { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .sidebar-spacer, .topbar-spacer { flex: 1; }
 .offline-card { display: flex; align-items: center; gap: 9px; padding: 9px; border-radius: 8px; background: #19271f; }
-.offline-card > span { color: #55d6a5; font-size: 10px; }
+.offline-card > svg { flex: 0 0 auto; color: #55d6a5; }
 .offline-card strong, .offline-card small, .account-copy strong, .account-copy small { display: block; }
 .offline-card strong, .account-copy strong { font-size: 10px; font-weight: 600; }
 .offline-card small, .account-copy small { margin-top: 2px; color: var(--muted); font-size: 9px; }
@@ -87,9 +87,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .menu-trigger span { margin-left: 5px; color: var(--muted); }
 .menu-trigger:hover, .menu-trigger.selected { border-color: var(--border); background: var(--panel); }
 .menu-popover { position: absolute; z-index: 20; top: 36px; left: 0; width: 205px; padding: 5px; border: 1px solid var(--border-strong); border-radius: 9px; background: #181a23; box-shadow: 0 12px 30px #0008; }
-.menu-popover button { display: flex; width: 100%; height: 29px; align-items: center; justify-content: space-between; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font-size: 11px; text-align: left; cursor: pointer; }
+.menu-popover button { display: flex; width: 100%; height: 29px; align-items: center; gap: 7px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font-size: 11px; text-align: left; cursor: pointer; }
 .menu-popover button:hover { background: #292b38; }
-.menu-popover kbd { color: var(--muted); font-size: 10px; }
+.menu-popover kbd { margin-left: auto; color: var(--muted); font-size: 10px; }
 .menu-separator { margin: 4px 3px; }
 .feedback-trigger { margin-right: 2px; }
 .workspace { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 8px; padding: 10px 12px 8px; overflow: hidden; }

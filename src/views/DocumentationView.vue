@@ -1,5 +1,5 @@
 <script setup>
-import { ArrowRight, Gamepad2, Grid2X2, Image, Map, MessageCircle, Palette, Save, Sparkles } from "@lucide/vue";
+import { ArrowLeft, ArrowRight, Gamepad2, Grid2X2, Image, Map, MessageCircle, Palette, Save, Sparkles, Users } from "@lucide/vue";
 
 const guides = [
   { id: "slicer", title: "Slice a sprite sheet", icon: Grid2X2 },
@@ -18,9 +18,9 @@ const guides = [
     <header class="docs-header">
       <RouterLink class="docs-brand" to="/">FrameSlice</RouterLink>
       <nav aria-label="Documentation navigation">
-        <RouterLink to="/">Home</RouterLink>
-        <RouterLink to="/community">Community</RouterLink>
-        <RouterLink class="docs-dashboard" to="/dashboard">Open Dashboard</RouterLink>
+        <RouterLink to="/"><ArrowLeft :size="13" aria-hidden="true" />Home</RouterLink>
+        <RouterLink to="/community"><Users :size="13" aria-hidden="true" />Community</RouterLink>
+        <RouterLink class="docs-dashboard" to="/dashboard"><Grid2X2 :size="13" aria-hidden="true" />Open Dashboard</RouterLink>
       </nav>
     </header>
 
@@ -135,7 +135,7 @@ const guides = [
 }
 
 .docs-header nav { gap: 20px; }
-.docs-header a { color: #aaa9b7; font-size: 11px; text-decoration: none; }
+.docs-header a { display: inline-flex; align-items: center; gap: 6px; color: #aaa9b7; font-size: 11px; text-decoration: none; }
 .docs-header a:hover, .docs-article a:hover { color: #fff; }
 .docs-header .docs-brand { color: #fff; font-size: 15px; font-weight: 700; }
 .docs-header .docs-dashboard { padding: 8px 12px; border: 1px solid #a78bfa45; border-radius: 7px; color: #d3c5ff; }

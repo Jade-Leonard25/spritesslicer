@@ -1,6 +1,6 @@
 <script setup>
 import { motion } from "motion-v";
-import { ArrowRight, BookOpen, Grid2X2, LogIn, Pencil, ShieldCheck, Users } from "@lucide/vue";
+import { ArrowRight, BookOpen, FileText, Grid2X2, Image, LogIn, Pencil, ScanEye, ShieldCheck, Sparkles, Users } from "@lucide/vue";
 import brandIcon from "../assets/icon.png";
 
 const features = [
@@ -116,10 +116,10 @@ const pixelColors = [
         </div>
         <div class="preview-body">
           <div class="preview-tools">
-            <span class="tool-selected">✳</span>
-            <span>⌗</span>
-            <span>◩</span>
-            <span>◉</span>
+            <span class="tool-selected"><Sparkles :size="15" aria-hidden="true" /></span>
+            <span><Grid2X2 :size="15" aria-hidden="true" /></span>
+            <span><Image :size="15" aria-hidden="true" /></span>
+            <span><ScanEye :size="15" aria-hidden="true" /></span>
           </div>
           <div class="preview-canvas">
             <div class="canvas-label">SPRITE_07 · 32 × 32</div>
@@ -198,10 +198,10 @@ const pixelColors = [
       </RouterLink>
       <span class="footer-copy">A little more magic for your game art.</span>
       <nav aria-label="Footer navigation">
-        <RouterLink to="/community">Community</RouterLink>
-        <RouterLink to="/documentation">Documentation</RouterLink>
-        <RouterLink to="/privacy-policy">Privacy</RouterLink>
-        <RouterLink to="/terms-of-service">Terms</RouterLink>
+      <RouterLink to="/community"><Users :size="13" aria-hidden="true" />Community</RouterLink>
+      <RouterLink to="/documentation"><BookOpen :size="13" aria-hidden="true" />Documentation</RouterLink>
+      <RouterLink to="/privacy-policy"><ShieldCheck :size="13" aria-hidden="true" />Privacy</RouterLink>
+      <RouterLink to="/terms-of-service"><FileText :size="13" aria-hidden="true" />Terms</RouterLink>
       </nav>
     </footer>
   </main>
@@ -250,7 +250,7 @@ const pixelColors = [
 .landing-nav a,
 .signin-link,
 .github-link,
-.landing-footer nav a { color: #a7a5b4; font-size: 12px; text-decoration: none; transition: color .18s ease; }
+.landing-footer nav a { display: inline-flex; align-items: center; gap: 5px; color: #a7a5b4; font-size: 12px; text-decoration: none; transition: color .18s ease; }
 .landing-nav a, .signin-link, .header-dashboard { display: inline-flex; align-items: center; gap: 7px; }
 .landing-nav a:hover,
 .signin-link:hover,

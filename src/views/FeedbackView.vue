@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from "vue";
-import { ArrowLeft, ArrowRight, Bug, Grid2X2, Mail, MessageSquare, Send, UserRound, Users } from "@lucide/vue";
+import { ArrowLeft, Bug, Grid2X2, Mail, MessageSquare, Send, UserRound, Users } from "@lucide/vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "../components/ui/Button.vue";
 import {
@@ -59,7 +59,7 @@ async function submitFeedback() {
       },
       credentials: "include",
       body: JSON.stringify({
-        username: user.value.name,
+        username: user.value.username || user.value.name,
         email: user.value.email,
         problem_type: problemType.value,
         complaint: complaint.value,
@@ -106,7 +106,7 @@ async function submitFeedback() {
       <form v-else-if="user" class="feedback-form" @submit.prevent="submitFeedback">
         <label>
           <span class="feedback-label"><UserRound :size="13" aria-hidden="true" />Username</span>
-          <input :value="user.name" type="text" autocomplete="name" readonly />
+          <input :value="user.username || user.name" type="text" autocomplete="username" readonly />
         </label>
         <label>
           <span class="feedback-label"><Mail :size="13" aria-hidden="true" />Email</span>

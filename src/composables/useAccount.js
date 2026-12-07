@@ -36,10 +36,7 @@ export function useAccount({
   function openProfileEditor() {
     if (!user.value) return;
     settingsDialogOpen.value = false;
-    profileName.value = user.value.name;
-    profileEmail.value = user.value.email;
-    profileError.value = "";
-    profileDialogOpen.value = true;
+    return router.push({ name: "profile" });
   }
 
   function closeProfileEditor() {

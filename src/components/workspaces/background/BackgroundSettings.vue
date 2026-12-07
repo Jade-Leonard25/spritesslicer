@@ -1,4 +1,6 @@
 <script setup>
+import { WandSparkles } from "@lucide/vue";
+
 defineProps({
   tolerance: { type: Number, required: true },
   alphaCutoff: { type: Number, required: true },
@@ -10,7 +12,7 @@ const emit = defineEmits(["update:tolerance", "update:alpha-cutoff", "update:tri
 
 <template>
   <aside class="side-panel bg-settings">
-    <div class="panel-heading"><strong>Removal settings</strong></div>
+    <div class="panel-heading"><WandSparkles :size="14" aria-hidden="true" /><strong>Removal settings</strong></div>
     <label class="field-label">Tolerance <strong>{{ tolerance }}</strong>
       <input :value="tolerance" type="range" min="0" max="255" step="5" @input="emit('update:tolerance', Number($event.target.value))" />
     </label>

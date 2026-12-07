@@ -42,6 +42,15 @@ export function createAuth(env: ApiEnv["Bindings"]) {
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
+    user: {
+      additionalFields: {
+        username: {
+          type: "string",
+          required: false,
+          input: false,
+        },
+      },
+    },
     account: {
       accountLinking: {
         enabled: true,
@@ -72,7 +81,14 @@ async function setSessionUser(c: Context<ApiEnv>) {
   const user = session?.user;
   c.set(
     "user",
-    user ? { id: user.id, email: user.email, name: user.name } : null,
+    user
+      ? {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          username: typeof user.username === "string" ? user.username : null,
+        }
+      : null,
   );
   return user;
 }

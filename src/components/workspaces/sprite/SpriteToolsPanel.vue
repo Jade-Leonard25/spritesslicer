@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from "vue";
-import { Eraser, PaintBucket, Pencil, Pipette } from "@lucide/vue";
+import { Check, Eraser, PaintBucket, Pencil, Palette, Pipette, Plus, Trash2 } from "@lucide/vue";
 import Button from "../../ui/Button.vue";
 
 defineProps({
@@ -57,8 +57,10 @@ function removePaletteColor(color) {
       <component :is="icons[item]" :size="16" :stroke-width="1.8" aria-hidden="true" />
     </Button>
     <div class="palette-heading">
-      <div class="panel-label color-label">PALETTE</div>
+      <div class="panel-label color-label"><Palette :size="13" aria-hidden="true" />PALETTE</div>
       <Button class="palette-mode-button" :class="{ selected: paletteMode }" @click="paletteMode = !paletteMode">
+        <Pencil v-if="!paletteMode" :size="12" aria-hidden="true" />
+        <Check v-else :size="12" aria-hidden="true" />
         {{ paletteMode ? "Done" : "Edit" }}
       </Button>
     </div>
@@ -66,9 +68,9 @@ function removePaletteColor(color) {
     <div class="palette">
       <span v-for="swatch in colors" :key="swatch" class="palette-item">
         <Button class="palette-swatch" :class="{ active: color.toLowerCase() === swatch }" :style="{ background: swatch }" :title="`Select ${swatch}`" :aria-label="`Select color ${swatch}`" @click="emit('update:color', swatch)"></Button>
-        <Button v-if="paletteMode" class="palette-remove" :disabled="colors.length <= 1" :aria-label="`Remove color ${swatch}`" @click="removePaletteColor(swatch)">×</Button>
+        <Button v-if="paletteMode" class="palette-remove" :disabled="colors.length <= 1" :aria-label="`Remove color ${swatch}`" @click="removePaletteColor(swatch)"><Trash2 :size="9" aria-hidden="true" /></Button>
       </span>
-      <Button v-if="paletteMode" class="palette-add" :disabled="colors.length >= 32 || colors.includes(color.toLowerCase())" aria-label="Add current color to palette" title="Add current color" @click="addPaletteColor(color)">+</Button>
+      <Button v-if="paletteMode" class="palette-add" :disabled="colors.length >= 32 || colors.includes(color.toLowerCase())" aria-label="Add current color to palette" title="Add current color" @click="addPaletteColor(color)"><Plus :size="13" aria-hidden="true" /></Button>
     </div>
     <p v-if="paletteMode" class="palette-hint">Choose a color, then add it to your saved palette.</p>
     <label class="check-row"><input :checked="mirrorX" type="checkbox" @change="emit('update:mirror-x', $event.target.checked)" /> Mirror horizontally</label>

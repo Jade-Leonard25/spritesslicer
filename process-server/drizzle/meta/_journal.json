@@ -43,6 +43,13 @@
       "when": 1796606756130,
       "tag": "0005_tan_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796634004233,
+      "tag": "0006_rich_bloodstrike",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from "vue";
+import { Move, RotateCcw, ScanEye } from "@lucide/vue";
 import { Application } from "pixi.js";
 import { SceneManager } from "../engine/SceneManager";
 import { DemoGameScene } from "../engine/scenes/DemoGameScene";
@@ -232,6 +233,7 @@ onUnmounted(() => {
           :aria-pressed="cameraMode === 'follow'"
           @click="setCameraMode('follow')"
         >
+          <ScanEye :size="13" aria-hidden="true" />
           Follow player
         </button>
         <button
@@ -240,9 +242,10 @@ onUnmounted(() => {
           :aria-pressed="cameraMode === 'free'"
           @click="setCameraMode('free')"
         >
+          <Move :size="13" aria-hidden="true" />
           {{ sceneType === "empty" ? "Pan" : "Free pan" }}
         </button>
-        <button type="button" @click="resetZoom">Reset zoom</button>
+        <button type="button" @click="resetZoom"><RotateCcw :size="13" aria-hidden="true" />Reset zoom</button>
       </div>
     </header>
     <div ref="host" class="game-canvas-host">
@@ -291,6 +294,9 @@ onUnmounted(() => {
 }
 
 .game-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 28px;
   padding: 0 9px;
   border: 1px solid #323648;

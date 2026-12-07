@@ -9,7 +9,10 @@ export function getStoredBearerToken() {
 export async function authRequest(path, init = {}) {
   const headers = new Headers(init.headers);
   const token = getStoredBearerToken();
-  if (token && ["get-session", "sign-out", "update-user"].includes(path)) {
+  if (
+    token &&
+    ["get-session", "sign-out", "update-user", "change-password", "set-password"].includes(path)
+  ) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 

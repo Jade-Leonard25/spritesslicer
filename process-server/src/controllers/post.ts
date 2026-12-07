@@ -144,7 +144,7 @@ async function createPost(c: Context<ApiEnv>) {
   await getDatabase(c.env.DB).insert(communityPosts).values({
     id,
     userId: user.id,
-    username: user.name,
+    username: user.username || user.name,
     email: user.email,
     problemType,
     complaint,

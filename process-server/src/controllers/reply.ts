@@ -59,7 +59,7 @@ async function createReply(c: Context<ApiEnv>) {
     postId: communityPost.id,
     parentReplyId,
     userId: user.id,
-    username: user.name,
+    username: user.username || user.name,
     message,
     createdAt,
   };

@@ -5,6 +5,7 @@ import Feedback from "./views/FeedbackView.vue";
 import LegalPageView from "./views/LegalPageView.vue";
 import LoginView from "./views/LoginView.vue";
 import Main from "./views/Main.vue";
+import ProfileView from "./views/ProfileView.vue";
 import RegisterView from "./views/RegisterView.vue";
 import StudioView from "./views/StudioView.vue";
 import {
@@ -56,6 +57,7 @@ const router = createRouter({
     },
     { path: "/login", name: "login", component: LoginView, meta: { robots: "noindex, nofollow" } },
     { path: "/register", name: "register", component: RegisterView, meta: { robots: "noindex, nofollow" } },
+    { path: "/profile", name: "profile", component: ProfileView, meta: { robots: "noindex, nofollow" } },
     {
       path: "/privacy-policy",
       name: "privacy-policy",
@@ -166,6 +168,7 @@ router.beforeEach(async (to) => {
           returnTo === "/dashboard" ||
           returnTo === "/community" ||
           returnTo.startsWith("/community?") ||
+          returnTo === "/profile" ||
           returnTo === "/feedback");
       return {
         path: allowedReturnTo ? returnTo : "/dashboard",

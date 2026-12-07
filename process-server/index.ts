@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { getDatabase } from "./src/db/client";
 import { session as authSession, user as authUser } from "./src/db/auth-schema";
 import { socialAuthHandoffs } from "./src/db/schema";
+import account from "./src/controllers/account";
 import comment from "./src/controllers/comment";
 import notification from "./src/controllers/notification";
 import post from "./src/controllers/post";
@@ -37,6 +38,7 @@ app.route("/", post);
 app.route("/", comment);
 app.route("/", reply);
 app.route("/", notification);
+app.route("/", account);
 
 app.get("/api/auth/social-handoff", async (c) => {
   const allowedOrigins = c.env.CORS_ALLOWED_ORIGINS.split(",")
@@ -96,6 +98,7 @@ app.post("/api/auth/social-handoff/exchange", async (c) => {
       id: authUser.id,
       email: authUser.email,
       name: authUser.name,
+      username: authUser.username,
     })
     .from(authSession)
     .innerJoin(authUser, eq(authSession.userId, authUser.id))
@@ -106,7 +109,12 @@ app.post("/api/auth/social-handoff/exchange", async (c) => {
   c.header("Cache-Control", "no-store");
   return c.json({
     token: session.token,
-    user: { id: session.id, email: session.email, name: session.name },
+    user: {
+      id: session.id,
+      email: session.email,
+      name: session.name,
+      username: session.username,
+    },
   });
 });
 

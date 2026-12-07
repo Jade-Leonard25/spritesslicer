@@ -78,7 +78,7 @@ async function createComment(c: Context<ApiEnv>) {
     postId,
     parentReplyId: null,
     userId: user.id,
-    username: user.name,
+    username: user.username || user.name,
     message,
     createdAt,
   };

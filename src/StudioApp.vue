@@ -10,17 +10,20 @@ import {
   Gamepad2,
   ImagePlus,
   Layers,
-  Map as MapIcon,
+  Minus,
   PaintBucket,
   Pencil,
   Pipette,
   Plus,
   Redo2,
+  Rows3,
   Save,
   ScanEye,
   Trash2,
   Undo2,
   WandSparkles,
+  X,
+  Columns3,
   ZoomIn,
   ZoomOut,
 } from "@lucide/vue";
@@ -256,21 +259,21 @@ const {
             <AssetLibraryPicker :assets="imageAssets" @select="chooseImageFromLibrary" />
           </div>
           <div class="toolbar-group">
-            <Button class="btn" title="Add a column immediately" :disabled="project.columns >= guideCountLimit('vertical')" @click="setGuideCount('vertical', 1)"><Plus :size="14" aria-hidden="true" />Add vertical</Button>
-            <Button class="btn" title="Add a row immediately" :disabled="project.rows >= guideCountLimit('horizontal')" @click="setGuideCount('horizontal', 1)"><Plus :size="14" aria-hidden="true" />Add horizontal</Button>
+            <Button class="btn" title="Add a column immediately" :disabled="project.columns >= guideCountLimit('vertical')" @click="setGuideCount('vertical', 1)"><Columns3 :size="14" aria-hidden="true" />Add vertical</Button>
+            <Button class="btn" title="Add a row immediately" :disabled="project.rows >= guideCountLimit('horizontal')" @click="setGuideCount('horizontal', 1)"><Rows3 :size="14" aria-hidden="true" />Add horizontal</Button>
           </div>
           <div class="toolbar-group guide-counts">
             <div class="count-control">
               <span>Rows</span>
-              <Button class="btn compact" aria-label="Remove row" :disabled="project.rows <= 1" @click="setGuideCount('horizontal', -1)">−</Button>
+              <Button class="btn compact" aria-label="Remove row" :disabled="project.rows <= 1" @click="setGuideCount('horizontal', -1)"><Minus :size="13" aria-hidden="true" /></Button>
               <input class="guide-count-input" type="number" min="1" :max="guideCountLimit('horizontal')" :value="project.rows" aria-label="Number of rows" @change="setGuideCountValue('horizontal', $event)" />
-              <Button class="btn compact" aria-label="Add row" :disabled="project.rows >= guideCountLimit('horizontal')" @click="setGuideCount('horizontal', 1)">+</Button>
+              <Button class="btn compact" aria-label="Add row" :disabled="project.rows >= guideCountLimit('horizontal')" @click="setGuideCount('horizontal', 1)"><Plus :size="13" aria-hidden="true" /></Button>
             </div>
             <div class="count-control">
               <span>Cols</span>
-              <Button class="btn compact" aria-label="Remove column" :disabled="project.columns <= 1" @click="setGuideCount('vertical', -1)">−</Button>
+              <Button class="btn compact" aria-label="Remove column" :disabled="project.columns <= 1" @click="setGuideCount('vertical', -1)"><Minus :size="13" aria-hidden="true" /></Button>
               <input class="guide-count-input" type="number" min="1" :max="guideCountLimit('vertical')" :value="project.columns" aria-label="Number of columns" @change="setGuideCountValue('vertical', $event)" />
-              <Button class="btn compact" aria-label="Add column" :disabled="project.columns >= guideCountLimit('vertical')" @click="setGuideCount('vertical', 1)">+</Button>
+              <Button class="btn compact" aria-label="Add column" :disabled="project.columns >= guideCountLimit('vertical')" @click="setGuideCount('vertical', 1)"><Plus :size="13" aria-hidden="true" /></Button>
             </div>
           </div>
           <div class="toolbar-group zoom-controls">
@@ -474,7 +477,7 @@ const {
               <Button class="btn compact" aria-label="Zoom in" @click="mapProjectionZoom = Math.min(400, mapProjectionZoom + 10)"><ZoomIn :size="14" aria-hidden="true" /></Button>
               <Button class="btn compact" @click="mapProjectionZoom = 100"><ScanEye :size="14" aria-hidden="true" />Fit</Button>
             </div>
-            <Button class="icon-button" aria-label="Close view" title="Close view" @click="closeMapViewDialog"><span aria-hidden="true">×</span></Button>
+            <Button class="icon-button" aria-label="Close view" title="Close view" @click="closeMapViewDialog"><X :size="14" aria-hidden="true" /></Button>
           </header>
           <div class="map-projection-stage" @pointerdown="startCanvasPan" @pointermove="moveCanvasPan" @pointerup="endCanvasPan" @pointercancel="endCanvasPan">
             <canvas
@@ -538,7 +541,7 @@ const {
     >
         <header class="map-view-dialog-header">
           <div><strong>Account settings</strong><small>Manage your sign-in profile.</small></div>
-          <Button variant="ghost" size="icon" aria-label="Close dialog" @click="closeSettingsDialog">×</Button>
+          <Button variant="ghost" size="icon" aria-label="Close dialog" @click="closeSettingsDialog"><X :size="15" aria-hidden="true" /></Button>
         </header>
         <div class="account-settings-details">
           <div><span>Display name</span><strong>{{ user?.name }}</strong></div>
@@ -561,7 +564,7 @@ const {
       <form class="account-profile-form" @submit.prevent="saveProfile">
         <header class="map-view-dialog-header">
           <div><strong>Change profile</strong><small>Update the display name for your account.</small></div>
-          <Button variant="ghost" size="icon" type="button" aria-label="Close dialog" @click="closeProfileEditor">×</Button>
+          <Button variant="ghost" size="icon" type="button" aria-label="Close dialog" @click="closeProfileEditor"><X :size="15" aria-hidden="true" /></Button>
         </header>
         <label class="field-label">Display name
           <Input v-model="profileName" autocomplete="name" maxlength="100" required />

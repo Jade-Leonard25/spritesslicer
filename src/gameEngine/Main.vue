@@ -1,5 +1,45 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import {
+  Activity,
+  ArrowLeft,
+  ArrowRight,
+  Box,
+  Bug,
+  CircleHelp,
+  Code2,
+  Download,
+  FilePlus2,
+  FileText,
+  FolderOpen,
+  Gamepad2,
+  Grid2X2,
+  Image,
+  ImagePlus,
+  Layers,
+  MessageSquare,
+  MoreHorizontal,
+  Move,
+  PanelLeft,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  RotateCcw,
+  RefreshCw,
+  Save,
+  ScanEye,
+  Search,
+  Settings,
+  ShieldCheck,
+  Star,
+  Trash2,
+  Upload,
+  Users,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "@lucide/vue";
 import GameViewport from "../components/GameViewport.vue";
 import {
   getPersistentStorageStatus,
@@ -74,6 +114,15 @@ const selectedAsset = computed(
   () => assets.value.find((asset) => asset.id === selectedNode.value?.assetId) ?? null,
 );
 const sceneLabel = computed(() => selectedNode.value?.depth === 0 ? selectedNode.value.name : "New2DScene");
+const menuIcons = {
+  File: FileText,
+  Edit: Pencil,
+  Scene: Layers,
+  Project: FolderOpen,
+  Debug: Bug,
+  Editor: Settings,
+  Help: CircleHelp,
+};
 const filteredNodeTypes = computed(() => {
   const search = nodeSearch.value.trim().toLowerCase();
   return NODE_CATALOG.filter((node) =>
@@ -385,53 +434,55 @@ onUnmounted(() => {
     <header class="godot-header">
       <nav class="godot-menus" aria-label="Editor menus">
         <div v-for="menu in ['File', 'Edit', 'Scene', 'Project', 'Debug', 'Editor', 'Help']" :key="menu" class="godot-menu-wrap">
-          <button type="button" class="godot-menu-button" :aria-expanded="activeMenu === menu" @click.stop="toggleMenu(menu)">{{ menu }}</button>
+          <button type="button" class="godot-menu-button" :aria-expanded="activeMenu === menu" @click.stop="toggleMenu(menu)">
+            <component :is="menuIcons[menu]" :size="13" aria-hidden="true" />{{ menu }}
+          </button>
           <div v-if="activeMenu === menu" class="godot-menu-popover" @click.stop>
             <template v-if="menu === 'File'">
-              <button type="button" @click="runMenuAction('new-scene')">New Scene</button>
-              <button type="button" @click="runMenuAction('save-scene')">Download Scene JSON…</button>
+              <button type="button" @click="runMenuAction('new-scene')"><FilePlus2 :size="14" aria-hidden="true" />New Scene</button>
+              <button type="button" @click="runMenuAction('save-scene')"><Save :size="14" aria-hidden="true" />Download Scene JSON…</button>
             </template>
             <template v-else-if="menu === 'Edit'">
-              <button type="button" @click="runMenuAction('grid')">{{ gridVisible ? "Hide Grid" : "Show Grid" }}</button>
-              <button type="button" @click="runMenuAction('reset-zoom')">Reset View Zoom</button>
+              <button type="button" @click="runMenuAction('grid')"><Grid2X2 :size="14" aria-hidden="true" />{{ gridVisible ? "Hide Grid" : "Show Grid" }}</button>
+              <button type="button" @click="runMenuAction('reset-zoom')"><RotateCcw :size="14" aria-hidden="true" />Reset View Zoom</button>
             </template>
             <template v-else-if="menu === 'Scene'">
-              <button type="button" @click="runMenuAction('new-scene')">New Scene</button>
-              <button type="button" @click="runMenuAction('add-node')">Add Node…</button>
-              <button type="button" :disabled="!nodes.length" @click="runMenuAction('run')">{{ isPlaying ? "Stop Scene" : "Run Scene" }}</button>
+              <button type="button" @click="runMenuAction('new-scene')"><FilePlus2 :size="14" aria-hidden="true" />New Scene</button>
+              <button type="button" @click="runMenuAction('add-node')"><Plus :size="14" aria-hidden="true" />Add Node…</button>
+              <button type="button" :disabled="!nodes.length" @click="runMenuAction('run')"><component :is="isPlaying ? Pause : Play" :size="14" aria-hidden="true" />{{ isPlaying ? "Stop Scene" : "Run Scene" }}</button>
             </template>
             <template v-else-if="menu === 'Project'">
-              <button type="button" @click="runMenuAction('settings')">Engine Settings</button>
-              <button type="button" @click="runMenuAction('new-scene')">New Scene</button>
+              <button type="button" @click="runMenuAction('settings')"><Settings :size="14" aria-hidden="true" />Engine Settings</button>
+              <button type="button" @click="runMenuAction('new-scene')"><FilePlus2 :size="14" aria-hidden="true" />New Scene</button>
             </template>
             <template v-else-if="menu === 'Debug'">
-              <button type="button" @click="runMenuAction('output')">Output</button>
-              <button type="button" @click="runMenuAction('debugger')">Debugger</button>
-              <button type="button" @click="runMenuAction('audio')">Audio</button>
+              <button type="button" @click="runMenuAction('output')"><MessageSquare :size="14" aria-hidden="true" />Output</button>
+              <button type="button" @click="runMenuAction('debugger')"><Bug :size="14" aria-hidden="true" />Debugger</button>
+              <button type="button" @click="runMenuAction('audio')"><Activity :size="14" aria-hidden="true" />Audio</button>
             </template>
             <template v-else-if="menu === 'Editor'">
-              <button type="button" @click="runMenuAction('settings')">Engine Settings</button>
-              <button type="button" @click="runMenuAction('grid')">{{ gridVisible ? "Hide Grid" : "Show Grid" }}</button>
-              <button type="button" @click="runMenuAction('reset-zoom')">Reset View Zoom</button>
+              <button type="button" @click="runMenuAction('settings')"><Settings :size="14" aria-hidden="true" />Engine Settings</button>
+              <button type="button" @click="runMenuAction('grid')"><Grid2X2 :size="14" aria-hidden="true" />{{ gridVisible ? "Hide Grid" : "Show Grid" }}</button>
+              <button type="button" @click="runMenuAction('reset-zoom')"><RotateCcw :size="14" aria-hidden="true" />Reset View Zoom</button>
             </template>
             <template v-else>
-              <a href="https://docs.godotengine.org/en/stable/classes/class_node2d.html" target="_blank" rel="noreferrer">Godot 2D Node Reference</a>
-              <a href="https://pixijs.com/8.x/guides" target="_blank" rel="noreferrer">PixiJS 8 Documentation</a>
+              <a href="https://docs.godotengine.org/en/stable/classes/class_node2d.html" target="_blank" rel="noreferrer"><CircleHelp :size="14" aria-hidden="true" />Godot 2D Node Reference</a>
+              <a href="https://pixijs.com/8.x/guides" target="_blank" rel="noreferrer"><CircleHelp :size="14" aria-hidden="true" />PixiJS 8 Documentation</a>
             </template>
           </div>
         </div>
       </nav>
       <nav class="editor-modes" aria-label="Editor mode">
-        <button type="button" class="mode-button active">↗ 2D</button>
-        <button type="button" class="mode-button" disabled title="3D editing is not supported">◇ 3D</button>
-        <button type="button" class="mode-button" disabled title="Script editing is not available yet">▤ Script</button>
-        <button type="button" class="mode-button" @click="togglePlay">♟ Game</button>
-        <button type="button" class="mode-button" disabled title="Asset Store integration is not available yet">↓ Asset Store</button>
+        <button type="button" class="mode-button active"><Grid2X2 :size="13" aria-hidden="true" />2D</button>
+        <button type="button" class="mode-button" disabled title="3D editing is not supported"><Box :size="13" aria-hidden="true" />3D</button>
+        <button type="button" class="mode-button" disabled title="Script editing is not available yet"><Code2 :size="13" aria-hidden="true" />Script</button>
+        <button type="button" class="mode-button" @click="togglePlay"><Gamepad2 :size="13" aria-hidden="true" />Game</button>
+        <button type="button" class="mode-button" disabled title="Asset Store integration is not available yet"><Download :size="13" aria-hidden="true" />Asset Store</button>
       </nav>
       <div class="run-controls">
-        <button type="button" class="feedback-button" @click.stop="emit('feedback')">Feedback</button>
+        <button type="button" class="feedback-button" @click.stop="emit('feedback')"><MessageSquare :size="13" aria-hidden="true" />Feedback</button>
         <button type="button" class="run-button" :class="{ running: isPlaying }" :aria-label="isPlaying ? 'Pause scene' : 'Run scene'" @click="togglePlay">
-          {{ isPlaying ? "Ⅱ" : "▶" }}
+          <component :is="isPlaying ? Pause : Play" :size="14" aria-hidden="true" />
         </button>
         <span class="run-state"><i :class="{ running: isPlaying }"></i>{{ isPlaying ? "Running" : "Stopped" }}</span>
       </div>
@@ -447,25 +498,25 @@ onUnmounted(() => {
       <aside class="editor-left">
         <section class="dock-panel scene-panel">
           <header class="panel-tabs">
-            <button type="button" :class="{ active: sceneTab === 'scene' }" @click="sceneTab = 'scene'">Scene</button>
-            <button type="button" :class="{ active: sceneTab === 'import' }" @click="sceneTab = 'import'">Import</button>
+            <button type="button" :class="{ active: sceneTab === 'scene' }" @click="sceneTab = 'scene'"><Layers :size="13" aria-hidden="true" />Scene</button>
+            <button type="button" :class="{ active: sceneTab === 'import' }" @click="sceneTab = 'import'"><Upload :size="13" aria-hidden="true" />Import</button>
             <span class="panel-spacer"></span>
-            <button v-if="sceneTab === 'scene' && nodes.length" type="button" title="Add child node" aria-label="Add child node" @click="openNodePicker('child')">＋</button>
-            <button type="button" title="Scene options" aria-label="Scene options">⋮</button>
+            <button v-if="sceneTab === 'scene' && nodes.length" type="button" title="Add child node" aria-label="Add child node" @click="openNodePicker('child')"><Plus :size="14" aria-hidden="true" /></button>
+            <button type="button" title="Scene options" aria-label="Scene options"><MoreHorizontal :size="14" aria-hidden="true" /></button>
           </header>
           <div v-if="sceneTab === 'scene'" class="scene-panel-content">
             <div class="scene-tools">
-              <button type="button" title="Add a child node" :disabled="!nodes.length" @click="openNodePicker('child')">＋</button>
-              <button type="button" title="Instance a scene" disabled>⌁</button>
+              <button type="button" title="Add a child node" aria-label="Add a child node" :disabled="!nodes.length" @click="openNodePicker('child')"><Plus :size="14" aria-hidden="true" /></button>
+              <button type="button" title="Instance a scene" aria-label="Instance a scene" disabled><FilePlus2 :size="14" aria-hidden="true" /></button>
               <input v-model="nodeFilter" aria-label="Filter nodes" placeholder="Filter Nodes" />
-              <button type="button" title="Search nodes">⌕</button>
+              <button type="button" title="Search nodes" aria-label="Search nodes"><Search :size="14" aria-hidden="true" /></button>
             </div>
 
             <template v-if="!nodes.length">
-              <div class="create-root-title"><strong>Create Root Node:</strong><button type="button" title="Favorite root types">★</button></div>
-              <button type="button" class="root-choice" @click="createRoot('Node2D')"><i class="root-dot root-2d"></i>2D Scene</button>
-              <button type="button" class="root-choice" @click="createRoot('Control')"><i class="root-dot root-ui"></i>User Interface</button>
-              <button type="button" class="root-choice" @click="openNodePicker('root')"><span class="other-node-icon">＋</span>Other Node</button>
+              <div class="create-root-title"><strong>Create Root Node:</strong><button type="button" title="Favorite root types" aria-label="Favorite root types"><Star :size="14" aria-hidden="true" /></button></div>
+              <button type="button" class="root-choice" @click="createRoot('Node2D')"><Grid2X2 :size="14" aria-hidden="true" />2D Scene</button>
+              <button type="button" class="root-choice" @click="createRoot('Control')"><PanelLeft :size="14" aria-hidden="true" />User Interface</button>
+              <button type="button" class="root-choice" @click="openNodePicker('root')"><Plus :size="14" aria-hidden="true" />Other Node</button>
               <div v-if="nodePickerScope === 'root'" class="node-picker root-node-picker" role="dialog" aria-label="Create root node">
                 <strong>Create Root Node</strong>
                 <input v-model="nodeSearch" aria-label="Search node types" placeholder="Search 2D nodes..." />
@@ -503,24 +554,25 @@ onUnmounted(() => {
 
         <section class="dock-panel filesystem-panel">
           <header class="panel-tabs">
-            <button type="button" :class="{ active: projectTab === 'files' }" @click="projectTab = 'files'">FileSystem</button>
-            <button type="button" :class="{ active: projectTab === 'history' }" @click="projectTab = 'history'">History</button>
+            <button type="button" :class="{ active: projectTab === 'files' }" @click="projectTab = 'files'"><FolderOpen :size="13" aria-hidden="true" />FileSystem</button>
+            <button type="button" :class="{ active: projectTab === 'history' }" @click="projectTab = 'history'"><RotateCcw :size="13" aria-hidden="true" />History</button>
             <span class="panel-spacer"></span>
-            <button type="button" title="Refresh shared assets" @click="refreshAssets">↻</button>
+            <button type="button" title="Refresh shared assets" aria-label="Refresh shared assets" @click="refreshAssets"><RefreshCw :size="14" aria-hidden="true" /></button>
           </header>
           <div v-if="projectTab === 'files'" class="filesystem-content">
-            <div class="project-path"><span>‹</span><span>›</span><strong>res://</strong></div>
-            <div class="file-filter"><input v-model="assetFilter" aria-label="Filter files" placeholder="Filter Files" /><span>⌕</span></div>
-            <div class="project-folder"><span>★</span> Favorites</div>
-            <div class="project-folder active"><span>▣</span> Shared project assets</div>
+            <div class="project-path"><span><ArrowLeft :size="12" aria-hidden="true" /></span><span><ArrowRight :size="12" aria-hidden="true" /></span><strong>res://</strong></div>
+            <div class="file-filter"><input v-model="assetFilter" aria-label="Filter files" placeholder="Filter Files" /><Search :size="13" aria-hidden="true" /></div>
+            <div class="project-folder"><Star :size="13" aria-hidden="true" /> Favorites</div>
+            <div class="project-folder active"><FolderOpen :size="13" aria-hidden="true" /> Shared project assets</div>
             <div class="asset-library-actions">
-              <button type="button" @click="assetPicker?.click()">Import image…</button>
+              <button type="button" @click="assetPicker?.click()"><ImagePlus :size="13" aria-hidden="true" />Import image…</button>
               <button
                 type="button"
                 :disabled="requestingPersistence || persistentStorage === true"
                 :title="persistentStorage === true ? 'Persistent storage is already enabled' : 'Request persistent storage for this browser project'"
                 @click="requestStoragePersistence"
               >
+                <ShieldCheck :size="13" aria-hidden="true" />
                 {{ requestingPersistence ? "Requesting…" : persistentStorage === true ? "Storage protected" : storageStatusLoaded ? "Protect storage" : "Checking storage…" }}
               </button>
               <input ref="assetPicker" class="asset-picker" type="file" accept="image/*" @change="importAsset" />
@@ -534,9 +586,13 @@ onUnmounted(() => {
               :title="`${asset.name} · ${asset.kind} · ${asset.details.source ?? 'Shared project asset'}`"
               @click="addAssetToScene(asset)"
             >
-              <span class="asset-icon">{{ asset.kind === "scene" ? "◇" : asset.kind === "map" || asset.kind === "tileset" ? "▦" : "▧" }}</span>
+              <span class="asset-icon">
+                <FileText v-if="asset.kind === 'scene'" :size="14" aria-hidden="true" />
+                <Grid2X2 v-else-if="asset.kind === 'map' || asset.kind === 'tileset'" :size="14" aria-hidden="true" />
+                <Image v-else :size="14" aria-hidden="true" />
+              </span>
               <span class="asset-entry-copy"><strong>{{ asset.name }}</strong><small>{{ asset.kind }} · {{ Math.max(1, Math.round(asset.size / 1024)) }} KB</small></span>
-              <span v-if="asset.mimeType.startsWith('image/')" class="asset-add-action">＋</span>
+              <span v-if="asset.mimeType.startsWith('image/')" class="asset-add-action"><Plus :size="13" aria-hidden="true" /></span>
             </button>
             <p v-if="!visibleAssets.length && !assetError" class="empty-files">
               {{ assets.length ? "No files match this filter." : "Import an image or create an asset in another workspace." }}
@@ -561,19 +617,19 @@ onUnmounted(() => {
 
       <section class="editor-center">
         <div class="scene-tabbar">
-          <span class="open-scene-tab"><span>◇</span>{{ nodes.length ? sceneLabel : "[empty]" }} <button type="button" title="Close scene" @click="newScene">×</button></span>
-          <button type="button" class="new-scene-tab" title="New scene" @click="newScene">＋</button>
+          <span class="open-scene-tab"><FileText :size="13" aria-hidden="true" />{{ nodes.length ? sceneLabel : "[empty]" }} <button type="button" title="Close scene" aria-label="Close scene" @click="newScene"><X :size="12" aria-hidden="true" /></button></span>
+          <button type="button" class="new-scene-tab" title="New scene" aria-label="New scene" @click="newScene"><FilePlus2 :size="14" aria-hidden="true" /></button>
           <span class="tabbar-spacer"></span>
-          <button type="button" class="editor-icon" title="Viewport options">⋮</button>
+          <button type="button" class="editor-icon" title="Viewport options" aria-label="Viewport options"><MoreHorizontal :size="14" aria-hidden="true" /></button>
         </div>
         <div class="viewport-toolbar">
-          <button type="button" class="tool-button selected" title="Select">↖</button>
-          <button type="button" class="tool-button" title="Move tool" disabled>✥</button>
-          <button type="button" class="tool-button" title="Rotate tool" disabled>⟳</button>
+          <button type="button" class="tool-button selected" title="Select" aria-label="Select"><ScanEye :size="14" aria-hidden="true" /></button>
+          <button type="button" class="tool-button" title="Move tool" aria-label="Move tool" disabled><Move :size="14" aria-hidden="true" /></button>
+          <button type="button" class="tool-button" title="Rotate tool" aria-label="Rotate tool" disabled><RotateCcw :size="14" aria-hidden="true" /></button>
           <span class="toolbar-divider"></span>
-          <button type="button" class="tool-button" title="Toggle grid" :class="{ selected: gridVisible }" @click="gridVisible = !gridVisible">▦</button>
+          <button type="button" class="tool-button" title="Toggle grid" aria-label="Toggle grid" :class="{ selected: gridVisible }" @click="gridVisible = !gridVisible"><Grid2X2 :size="14" aria-hidden="true" /></button>
           <label class="zoom-control"><span>Zoom</span><input v-model.number="viewportZoom" type="range" min="0.5" max="2.5" step="0.1" /><output>{{ Math.round(viewportZoom * 100) }}%</output></label>
-          <button type="button" class="tool-button" title="Reset zoom" @click="viewportZoom = 1">⊙</button>
+          <button type="button" class="tool-button" title="Reset zoom" aria-label="Reset zoom" @click="viewportZoom = 1"><ScanEye :size="14" aria-hidden="true" /></button>
           <span class="toolbar-divider"></span>
           <span class="drag-help">Drag to pan · Wheel to zoom</span>
         </div>
@@ -592,11 +648,11 @@ onUnmounted(() => {
         </div>
         <section class="bottom-dock">
           <header class="bottom-tabs">
-            <button type="button" :class="{ active: bottomTab === 'output' }" @click="bottomTab = 'output'"><i></i>Output</button>
-            <button type="button" :class="{ active: bottomTab === 'debugger' }" @click="bottomTab = 'debugger'">Debugger</button>
-            <button type="button" :class="{ active: bottomTab === 'audio' }" @click="bottomTab = 'audio'">Audio</button>
+            <button type="button" :class="{ active: bottomTab === 'output' }" @click="bottomTab = 'output'"><MessageSquare :size="13" aria-hidden="true" />Output</button>
+            <button type="button" :class="{ active: bottomTab === 'debugger' }" @click="bottomTab = 'debugger'"><Bug :size="13" aria-hidden="true" />Debugger</button>
+            <button type="button" :class="{ active: bottomTab === 'audio' }" @click="bottomTab = 'audio'"><Activity :size="13" aria-hidden="true" />Audio</button>
             <span class="panel-spacer"></span>
-            <button v-if="bottomTab === 'output'" type="button" class="clear-output" @click="output = []">Clear</button>
+            <button v-if="bottomTab === 'output'" type="button" class="clear-output" @click="output = []"><Trash2 :size="13" aria-hidden="true" />Clear</button>
           </header>
           <div v-if="bottomTab === 'output'" class="output-lines" aria-live="polite">
             <p v-for="(line, index) in output" :key="`${index}-${line}`"><span>{{ String(index + 1).padStart(2, "0") }}</span>{{ line }}</p>
@@ -619,10 +675,10 @@ onUnmounted(() => {
 
       <aside class="dock-panel right-dock">
         <header class="panel-tabs right-tabs">
-          <button type="button" :class="{ active: rightTab === 'inspector' }" @click="rightTab = 'inspector'">Inspector</button>
-          <button type="button" :class="{ active: rightTab === 'settings' }" @click="rightTab = 'settings'">Engine Settings</button>
+          <button type="button" :class="{ active: rightTab === 'inspector' }" @click="rightTab = 'inspector'"><PanelLeft :size="13" aria-hidden="true" />Inspector</button>
+          <button type="button" :class="{ active: rightTab === 'settings' }" @click="rightTab = 'settings'"><Settings :size="13" aria-hidden="true" />Engine Settings</button>
           <span class="panel-spacer"></span>
-          <button type="button" title="Panel options">⋮</button>
+          <button type="button" title="Panel options" aria-label="Panel options"><MoreHorizontal :size="14" aria-hidden="true" /></button>
         </header>
 
         <template v-if="rightTab === 'inspector'">
