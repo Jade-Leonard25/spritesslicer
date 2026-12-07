@@ -42,6 +42,12 @@ export function createAuth(env: ApiEnv["Bindings"]) {
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ["google", "github"],
+      },
+    },
     socialProviders,
     plugins: [bearer()],
     advanced: {
