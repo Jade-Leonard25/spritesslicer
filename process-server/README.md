@@ -31,7 +31,9 @@ database ID to the `DB` entry as `database_id`. Configure
 `BETTER_AUTH_SECRET` as a Cloudflare secret. Add `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET` as
 Worker secrets to enable social sign-in. Set `CORS_ALLOWED_ORIGINS` to the
-frontend origin and `BETTER_AUTH_URL` to the Worker URL. Then apply migrations
+frontend origin only (scheme and hostname, with no path or trailing slash) and
+`BETTER_AUTH_URL` to the Worker URL. In Google OAuth, use the Worker callback
+URL as the authorized redirect URI, not a frontend route. Then apply migrations
 and deploy:
 
 ```bash
@@ -45,9 +47,9 @@ bun run deploy
 ```
 
 Configure the Google and GitHub OAuth callback URLs as
-`https://spritesslicer.automation-payroll.workers.dev/api/auth/callback/google`
+`https://edit-slicer.dashboard-slicer.workers.dev/api/auth/callback/google`
 and
-`https://spritesslicer.automation-payroll.workers.dev/api/auth/callback/github`.
+`https://edit-slicer.dashboard-slicer.workers.dev/api/auth/callback/github`.
 After OAuth, the Worker redirects through `/api/auth/social-handoff` and the
 dashboard exchanges the one-time code at
 `/api/auth/social-handoff/exchange`. Add the dashboard origin to

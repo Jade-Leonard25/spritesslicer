@@ -94,7 +94,7 @@ Choose **Background remover**, open an image, adjust tolerance and alpha cutoff,
 
 The community is the public entry page and uses history-based routes so `/community`, `/login`, `/register`, and `/auth/callback` load directly. For the Render static site, configure a rewrite from `/*` to `/index.html` in the service's **Settings → Redirects/Rewrites**. `netlify.toml` only applies to Netlify and does not configure Render. The community route is indexable; account, auth, feedback, and studio routes are marked `noindex`.
 
-Deploy the Hono API from `process-server/` to Cloudflare Workers and bind its D1 database. Configure `BETTER_AUTH_SECRET` and any enabled Google/GitHub credentials as Worker secrets; `BETTER_AUTH_URL` and `CORS_ALLOWED_ORIGINS` are in `process-server/wrangler.jsonc`. Register OAuth callbacks as `<Worker URL>/api/auth/callback/google` and `<Worker URL>/api/auth/callback/github`. Apply D1 migrations with Wrangler. Set `VITE_PROCESS_API_URL=<Worker URL>` in the Vue deployment.
+Deploy the Hono API from `process-server/` to Cloudflare Workers and bind its D1 database. Configure `BETTER_AUTH_SECRET` and any enabled Google/GitHub credentials as Worker secrets; `BETTER_AUTH_URL` and `CORS_ALLOWED_ORIGINS` are in `process-server/wrangler.jsonc`. Register OAuth callbacks as `<Worker URL>/api/auth/callback/google` and `<Worker URL>/api/auth/callback/github`. Apply D1 migrations with Wrangler. Production builds default to the deployed Worker URL in `.env.production`; set `VITE_PROCESS_API_URL` in the Vue deployment to override it.
 
 ## Project structure
 

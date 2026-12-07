@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "spritesslicer",
+  "name": "edit-slicer",
   "main": "index.ts",
   "compatibility_date": "2026-12-01",
   "keep_vars": true,
@@ -11,14 +11,14 @@
     "enabled": true
   },
   "vars": {
-    "BETTER_AUTH_URL": "https://spritesslicer.automation-payroll.workers.dev",
-    "CORS_ALLOWED_ORIGINS": "https://dashboard-spriteslicer.onrender.com,http://localhost:1420,http://127.0.0.1:1420",
+    "BETTER_AUTH_URL": "https://spritesslicer.dashboard-slicer.workers.dev",
+    "CORS_ALLOWED_ORIGINS": "https://spritesslicer.dashboard-slicer.workers.dev",
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_id":"ff3476f1-8ec4-4080-88c4-7b65332c7f6d",
-      "database_name": "sprice_slicer",
+      "database_name": "edit-slicer",
       "migrations_dir": "drizzle"
     }
   ]
