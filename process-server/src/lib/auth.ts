@@ -46,6 +46,7 @@ export function createAuth(env: ApiEnv["Bindings"]) {
       accountLinking: {
         enabled: true,
         trustedProviders: ["google", "github"],
+        requireLocalEmailVerified: false,
       },
     },
     socialProviders,
