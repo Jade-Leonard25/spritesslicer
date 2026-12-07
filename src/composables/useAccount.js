@@ -1,7 +1,11 @@
+import { ref } from "vue";
 import {
   beginDashboardSignIn,
   signOutDashboard,
+  updateDashboardUserName,
 } from "../lib/dashboardSession.js";
+
+const maxProfileNameLength = 100;
 
 export function useAccount({
   profileName,
@@ -13,6 +17,8 @@ export function useAccount({
   router,
   notify,
 }) {
+  const savingProfile = ref(false);
+
   function signIn() {
     beginDashboardSignIn("login", router.currentRoute.value.fullPath || "/dashboard");
   }
@@ -45,22 +51,27 @@ export function useAccount({
     settingsDialogOpen.value = false;
   }
 
-  function saveProfile() {
+  async function saveProfile() {
     const name = profileName.value.trim();
     if (!user.value?.id || !name) {
       profileError.value = "Enter a display name.";
       return;
     }
+    if (Array.from(name).length > maxProfileNameLength) {
+      profileError.value = `Display names must be ${maxProfileNameLength} characters or fewer.`;
+      return;
+    }
+    if (savingProfile.value) return;
 
+    savingProfile.value = true;
     try {
-      const profiles = JSON.parse(localStorage.getItem("frameslice.profiles") || "{}");
-      profiles[user.value.id] = { name };
-      localStorage.setItem("frameslice.profiles", JSON.stringify(profiles));
-      user.value = { ...user.value, name };
+      user.value = await updateDashboardUserName(name);
       closeProfileEditor();
-      notify("Display name updated on this device.");
+      notify("Your account display name was updated.");
     } catch (error) {
       profileError.value = `Couldn't update profile: ${error.message}`;
+    } finally {
+      savingProfile.value = false;
     }
   }
 
@@ -75,6 +86,7 @@ export function useAccount({
     closeProfileEditor,
     closeSettingsDialog,
     saveProfile,
+    savingProfile,
     showAppSettings,
   };
 }

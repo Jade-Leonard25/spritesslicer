@@ -96,6 +96,10 @@ The home page at `/` introduces FrameSlice; `/dashboard` opens the studio and `/
 
 Deploy the Hono API from `process-server/` to Cloudflare Workers and bind its D1 database. Configure `BETTER_AUTH_SECRET` and any enabled Google/GitHub credentials as Worker secrets; `BETTER_AUTH_URL` and `CORS_ALLOWED_ORIGINS` are in `process-server/wrangler.jsonc`. Register OAuth callbacks as `<Worker URL>/api/auth/callback/google` and `<Worker URL>/api/auth/callback/github`. Apply D1 migrations with Wrangler. Production builds default to the deployed Worker URL in `.env.production`; set `VITE_PROCESS_API_URL` in the Vue deployment to override it.
 
+## License
+
+FrameSlice is dual-licensed. You may use it under the terms of either the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
+
 ## Project structure
 
 ```text

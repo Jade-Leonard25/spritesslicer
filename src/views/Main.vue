@@ -48,6 +48,21 @@ const pixelColors = [
       </nav>
 
       <div class="landing-header-actions">
+        <a
+          class="github-link"
+          href="https://github.com/Jade-Leonard25/spritesslicer"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="FrameSlice on GitHub"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.387.6.111.82-.261.82-.577v-2.234c-3.338.726-4.043-1.416-4.043-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.084 1.84 1.237 1.84 1.237 1.07 1.835 2.807 1.305 3.492.998.108-.776.418-1.305.762-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.468-2.381 1.235-3.221-.124-.303-.535-1.523.117-3.176 0 0 1.008-.322 3.3 1.23a11.5 11.5 0 0 1 6.004 0c2.29-1.552 3.297-1.23 3.297-1.23.654 1.653.243 2.873.12 3.176.77.84 1.233 1.911 1.233 3.221 0 4.61-2.805 5.625-5.478 5.92.43.372.814 1.102.814 2.222v3.293c0 .319.216.694.825.576C20.565 22.092 24 17.597 24 12.297c0-6.627-5.373-12-12-12"
+            />
+          </svg>
+          <span>GitHub</span>
+        </a>
         <RouterLink class="signin-link" to="/login">Sign in</RouterLink>
         <RouterLink class="header-dashboard" to="/dashboard">Open studio</RouterLink>
       </div>
@@ -84,7 +99,7 @@ const pixelColors = [
             </svg>
           </RouterLink>
         </div>
-        <p class="hero-note">Free to explore <span>·</span> Works in your browser <span>·</span> Made for creators</p>
+        <p class="hero-note">Free, open-source tools <span>·</span> MIT OR Apache-2.0 <span>·</span> Made for creators</p>
       </motion.div>
 
       <motion.div
@@ -236,11 +251,14 @@ const pixelColors = [
 .landing-header-actions { display: flex; align-items: center; gap: 28px; }
 .landing-nav a,
 .signin-link,
+.github-link,
 .landing-footer nav a { color: #a7a5b4; font-size: 12px; text-decoration: none; transition: color .18s ease; }
 .landing-nav a:hover,
 .signin-link:hover,
+.github-link:hover,
 .landing-footer nav a:hover { color: #fff; }
 .landing-header-actions { gap: 20px; }
+.github-link { display: inline-flex; align-items: center; gap: 7px; }
 .header-dashboard { padding: 9px 14px; border: 1px solid #ffffff1b; border-radius: 9px; background: #ffffff08; color: #f4f1ff; font-size: 11px; text-decoration: none; transition: background .18s, border-color .18s; }
 .header-dashboard:hover { border-color: #a78bfa70; background: #a78bfa17; }
 

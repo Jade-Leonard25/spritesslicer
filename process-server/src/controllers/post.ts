@@ -27,6 +27,9 @@ post.get("/api/community/posts", optionalSession, async (c) => {
     .select({
       id: communityPosts.id,
       username: communityPosts.username,
+      owned_by_me: user
+        ? sql<number>`${communityPosts.userId} = ${user.id}`
+        : sql<number>`0`,
       problem_type: communityPosts.problemType,
       complaint: communityPosts.complaint,
       created_at: communityPosts.createdAt,
@@ -46,6 +49,7 @@ post.get("/api/community/posts", optionalSession, async (c) => {
   return c.json({
     posts: posts.map((item) => ({
       ...item,
+      owned_by_me: Boolean(item.owned_by_me),
       liked_by_me: Boolean(item.liked_by_me),
       not_interested_by_me: Boolean(item.not_interested_by_me),
     })),
@@ -62,6 +66,9 @@ post.get("/api/community/posts/:id", optionalSession, async (c) => {
     .select({
       id: communityPosts.id,
       username: communityPosts.username,
+      owned_by_me: user
+        ? sql<number>`${communityPosts.userId} = ${user.id}`
+        : sql<number>`0`,
       problem_type: communityPosts.problemType,
       complaint: communityPosts.complaint,
       created_at: communityPosts.createdAt,
@@ -82,10 +89,38 @@ post.get("/api/community/posts/:id", optionalSession, async (c) => {
   return c.json({
     post: {
       ...item,
+      owned_by_me: Boolean(item.owned_by_me),
       liked_by_me: Boolean(item.liked_by_me),
       not_interested_by_me: Boolean(item.not_interested_by_me),
     },
   });
+});
+
+post.delete("/api/community/posts/:id", requireSession, async (c) => {
+  const postId = c.req.param("id");
+  if (!isValidUUID(postId)) return c.json({ error: "invalid community post ID" }, 400);
+
+  const user = c.get("user");
+  if (!user) return c.json({ error: "authentication required" }, 401);
+
+  const db = getDatabase(c.env.DB);
+  const [communityPost] = await db
+    .select({ userId: communityPosts.userId })
+    .from(communityPosts)
+    .where(eq(communityPosts.id, postId))
+    .limit(1);
+  if (!communityPost) return c.json({ error: "community post not found" }, 404);
+  if (communityPost.userId !== user.id) {
+    return c.json({ error: "you can only delete your own posts" }, 403);
+  }
+
+  const deleted = await db
+    .delete(communityPosts)
+    .where(and(eq(communityPosts.id, postId), eq(communityPosts.userId, user.id)))
+    .returning({ id: communityPosts.id });
+  if (!deleted.length) return c.json({ error: "community post not found" }, 404);
+
+  return c.json({ message: "community post deleted" });
 });
 
 post.post("/feedback", requireSession, async (c) => createPost(c));

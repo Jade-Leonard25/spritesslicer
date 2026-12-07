@@ -29,6 +29,7 @@ const replyDraft = ref("");
 const loading = ref(true);
 const repliesLoading = ref(false);
 const pendingLikes = ref(new Set());
+const deletingPosts = ref(new Set());
 const sendingReply = ref(false);
 const error = ref("");
 const sessionNotice = ref("");
@@ -254,6 +255,55 @@ function togglePostMenu(postID) {
   accountMenuOpen.value = false;
 }
 
+async function deletePost(post) {
+  postMenuID.value = "";
+  if (!post.owned_by_me) return;
+  if (!canInteract.value) {
+    signIn();
+    return;
+  }
+  if (!window.confirm("Delete your post and its replies? This can’t be undone.")) return;
+
+  const token = getDashboardAccessToken();
+  if (!token) {
+    signIn();
+    return;
+  }
+
+  error.value = "";
+  deletingPosts.value = new Set(deletingPosts.value).add(post.id);
+  try {
+    const response = await fetch(`${apiUrl}/api/community/posts/${encodeURIComponent(post.id)}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
+      cache: "no-store",
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        typeof result?.error === "string"
+          ? result.error
+          : `Could not delete this post (${response.status}).`,
+      );
+    }
+
+    posts.value = posts.value.filter((item) => item.id !== post.id);
+    if (openPostID.value === post.id) {
+      openPostID.value = "";
+      replies.value = [];
+      replyDraft.value = "";
+    }
+    sessionNotice.value = "Your post and its replies were deleted.";
+  } catch (deleteError) {
+    error.value = deleteError instanceof Error ? deleteError.message : "Could not delete this post.";
+  } finally {
+    const pending = new Set(deletingPosts.value);
+    pending.delete(post.id);
+    deletingPosts.value = pending;
+  }
+}
+
 async function hidePost(post) {
   postMenuID.value = "";
   const token = canInteract.value ? getDashboardAccessToken() : null;
@@ -380,6 +430,7 @@ async function submitCommunityPost() {
       replies: 0,
       liked_by_me: false,
       not_interested_by_me: false,
+      owned_by_me: true,
     };
     posts.value.unshift(createdPost);
     activeFilter.value = "all";
@@ -869,6 +920,13 @@ function typeLabel(value) {
                   <div v-if="postMenuID === post.id" class="post-menu" role="menu">
                     <button type="button" role="menuitem" @click="openReportDialog(post)">Report this post</button>
                     <button type="button" role="menuitem" @click="hidePost(post)">I’m not interested</button>
+                    <button
+                      v-if="post.owned_by_me"
+                      type="button"
+                      role="menuitem"
+                      :disabled="deletingPosts.has(post.id)"
+                      @click="deletePost(post)"
+                    >{{ deletingPosts.has(post.id) ? "Deleting…" : "Delete post" }}</button>
                   </div>
                 </div>
               </header>

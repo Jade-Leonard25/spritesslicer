@@ -211,6 +211,7 @@ const {
   closeProfileEditor,
   closeSettingsDialog,
   saveProfile,
+  savingProfile,
   showAppSettings,
 } = useAccount({
   profileName,
@@ -1840,18 +1841,7 @@ onMounted(() => {
   void getDashboardSession()
     .then((session) => {
       if (!session) return;
-      let displayName = session.name;
-      try {
-        const profiles = JSON.parse(localStorage.getItem("frameslice.profiles") || "{}");
-        if (typeof profiles[session.id]?.name === "string") displayName = profiles[session.id].name;
-      } catch {
-        localStorage.removeItem("frameslice.profiles");
-        notify("Couldn't read local profile preferences; using the account display name.");
-      }
-      user.value = {
-        ...session,
-        name: displayName,
-      };
+      user.value = session;
       void refreshProjectAssets();
       unsubscribeAssetLibrary = subscribeToAssetChanges(() => {
         void refreshProjectAssets();
@@ -1971,6 +1961,7 @@ onUnmounted(() => {
     saveAnimationAsset,
     saveMap,
     saveProfile,
+    savingProfile,
     saveSpriteDraft,
     selectMapRegion,
     selectMapTileset,

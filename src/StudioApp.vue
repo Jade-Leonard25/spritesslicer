@@ -120,6 +120,7 @@ const {
   saveAnimationAsset,
   saveMap,
   saveProfile,
+  savingProfile,
   saveSpriteDraft,
   selectMapRegion,
   selectMapTileset,
@@ -517,7 +518,7 @@ const {
         <div class="account-settings-details">
           <div><span>Display name</span><strong>{{ user?.name }}</strong></div>
           <div><span>Email address</span><strong>{{ user?.email }}</strong></div>
-          <p class="muted">Your projects and display-name preference are stored on this device. Sign-in is managed by FrameSlice.</p>
+          <p class="muted">Your display name is saved to your account. Projects remain stored on this device.</p>
         </div>
         <footer class="map-view-dialog-footer">
           <Button variant="outline" @click="openProfileEditor">Change profile</Button>
@@ -534,11 +535,11 @@ const {
     >
       <form class="account-profile-form" @submit.prevent="saveProfile">
         <header class="map-view-dialog-header">
-          <div><strong>Change profile</strong><small>Update the display name on this device.</small></div>
+          <div><strong>Change profile</strong><small>Update the display name for your account.</small></div>
           <Button variant="ghost" size="icon" type="button" aria-label="Close dialog" @click="closeProfileEditor">×</Button>
         </header>
         <label class="field-label">Display name
-          <Input v-model="profileName" autocomplete="name" required />
+          <Input v-model="profileName" autocomplete="name" maxlength="100" required />
         </label>
         <label class="field-label">Email address
           <Input v-model="profileEmail" type="email" autocomplete="email" readonly />
@@ -546,7 +547,9 @@ const {
         <p v-if="profileError" class="error-text">{{ profileError }}</p>
         <footer class="map-view-dialog-footer account-dialog-actions">
           <Button variant="outline" type="button" @click="closeProfileEditor">Cancel</Button>
-          <Button variant="primary" type="submit">Save changes</Button>
+          <Button variant="primary" type="submit" :disabled="savingProfile">
+            {{ savingProfile ? "Saving…" : "Save changes" }}
+          </Button>
         </footer>
       </form>
     </Dialog>

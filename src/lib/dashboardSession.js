@@ -40,6 +40,22 @@ export async function signOutDashboard() {
   }
 }
 
+export async function updateDashboardUserName(name) {
+  const response = await authRequest("update-user", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  const result = await readAuthResponse(response);
+  if (!response.ok) {
+    throw new Error(result?.message || result?.error || `Profile update failed (${response.status}).`);
+  }
+
+  const user = await getDashboardSession(true);
+  if (!user) throw new Error("Profile was updated, but the account session could not be refreshed.");
+  return user;
+}
+
 export async function getDashboardSession(force = false) {
   if (!force && cachedAt && Date.now() - cachedAt < cacheDuration) return cachedUser;
   if (sessionRequest) return sessionRequest;
