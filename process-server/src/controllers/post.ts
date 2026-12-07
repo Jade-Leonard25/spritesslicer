@@ -1,7 +1,13 @@
 import { and, desc, eq, getTableName, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { getDatabase } from "../db/client";
-import { communityLikes, communityNotifications, communityPosts, communityReplies } from "../db/schema";
+import {
+  communityLikes,
+  communityNotifications,
+  communityPostReports,
+  communityPosts,
+  communityReplies,
+} from "../db/schema";
 import { optionalSession, requireSession } from "../lib/auth";
 import { isValidUUID, makeNotification, readJsonObject } from "../lib/request";
 
@@ -9,6 +15,8 @@ const post = new Hono<ApiEnv>();
 const problemTypes = new Set(["bug", "crash", "account", "question", "idea", "other"]);
 const maxMessageLength = 2000;
 const maxPosts = 50;
+const maxReportDetailsLength = 1000;
+const reportReasons = new Set(["spam", "harassment", "inappropriate", "misinformation", "other"]);
 const postIdReference = sql`${sql.identifier(getTableName(communityPosts))}.${sql.identifier(communityPosts.id.name)}`;
 
 post.get("/api/community/posts", optionalSession, async (c) => {
@@ -92,6 +100,45 @@ async function createPost(c: Context<ApiEnv>) {
   });
   return c.json({ id, message: "feedback submitted" }, 201);
 }
+
+post.post("/api/community/posts/:id/report", requireSession, async (c) => {
+  const postId = c.req.param("id");
+  if (!isValidUUID(postId)) return c.json({ error: "invalid community post ID" }, 400);
+
+  const db = getDatabase(c.env.DB);
+  const [communityPost] = await db
+    .select({ id: communityPosts.id })
+    .from(communityPosts)
+    .where(eq(communityPosts.id, postId))
+    .limit(1);
+  if (!communityPost) return c.json({ error: "community post not found" }, 404);
+
+  const user = c.get("user");
+  if (!user) return c.json({ error: "authentication required" }, 401);
+
+  const body = await readJsonObject(c);
+  const reason = typeof body?.reason === "string" ? body.reason.trim().toLowerCase() : "";
+  const details = typeof body?.details === "string" ? body.details.trim() : "";
+  if (!reportReasons.has(reason) || Array.from(details).length > maxReportDetailsLength) {
+    return c.json({ error: "choose a report reason and keep details under 1000 characters" }, 400);
+  }
+
+  const inserted = await db
+    .insert(communityPostReports)
+    .values({
+      id: crypto.randomUUID(),
+      postId,
+      reporterUserId: user.id,
+      reason,
+      details,
+      createdAt: new Date().toISOString(),
+    })
+    .onConflictDoNothing()
+    .returning({ id: communityPostReports.id });
+  if (!inserted.length) return c.json({ error: "you have already reported this post" }, 409);
+
+  return c.json({ message: "post reported" }, 201);
+});
 
 post.post("/api/community/posts/:id/likes", requireSession, async (c) => {
   const postId = c.req.param("id");

@@ -35,16 +35,25 @@ const notificationError = ref("");
 const notificationsLoading = ref(false);
 const notificationsOpen = ref(false);
 const accountMenuOpen = ref(false);
+const postMenuID = ref("");
+const hiddenPostIDs = ref(new Set());
+const reportPost = ref(null);
+const reportReason = ref("spam");
+const reportDetails = ref("");
+const reportingPost = ref(false);
 const unreadNotificationCount = ref(0);
 const portalRoot = ref(null);
 const canInteract = computed(() => Boolean(user.value && getDashboardAccessToken()));
 const technicalPosts = computed(() => posts.value.filter((post) => post.problem_type === "question"));
 const visiblePosts = computed(() => {
-  if (activeFilter.value === "technical") return technicalPosts.value;
-  if (activeFilter.value === "reports") {
-    return posts.value.filter((post) => ["bug", "crash", "account", "other"].includes(post.problem_type));
+  let filteredPosts = posts.value.filter((post) => !hiddenPostIDs.value.has(post.id));
+  if (activeFilter.value === "technical") {
+    filteredPosts = filteredPosts.filter((post) => post.problem_type === "question");
   }
-  return posts.value;
+  if (activeFilter.value === "reports") {
+    filteredPosts = filteredPosts.filter((post) => ["bug", "crash", "account", "other"].includes(post.problem_type));
+  }
+  return filteredPosts;
 });
 const replyTree = computed(() => {
   const nodes = new Map(replies.value.map((reply) => [reply.id, { reply, children: [] }]));
@@ -59,6 +68,15 @@ const replyTree = computed(() => {
 });
 
 onMounted(() => {
+  try {
+    const storedHiddenPostIDs = JSON.parse(localStorage.getItem("frameslice-hidden-community-posts") || "[]");
+    if (Array.isArray(storedHiddenPostIDs)) {
+      hiddenPostIDs.value = new Set(storedHiddenPostIDs.filter((id) => typeof id === "string"));
+    }
+  } catch (storageError) {
+    console.warn("Could not restore hidden community posts:", storageError);
+    sessionNotice.value = "Your hidden posts could not be restored on this device.";
+  }
   void loadCommunity();
   document.addEventListener("pointerdown", closePortalsOnOutside);
   document.addEventListener("keydown", closePortalsOnEscape);
@@ -74,12 +92,15 @@ function closePortalsOnOutside(event) {
     notificationsOpen.value = false;
     accountMenuOpen.value = false;
   }
+  if (!event.target.closest(".post-menu-wrap")) postMenuID.value = "";
 }
 
 function closePortalsOnEscape(event) {
   if (event.key === "Escape") {
     notificationsOpen.value = false;
     accountMenuOpen.value = false;
+    postMenuID.value = "";
+    if (reportPost.value) closeReportDialog();
   }
 }
 
@@ -217,6 +238,78 @@ async function toggleNotifications() {
 function toggleAccountMenu() {
   notificationsOpen.value = false;
   accountMenuOpen.value = !accountMenuOpen.value;
+}
+
+function togglePostMenu(postID) {
+  postMenuID.value = postMenuID.value === postID ? "" : postID;
+  notificationsOpen.value = false;
+  accountMenuOpen.value = false;
+}
+
+function hidePost(post) {
+  const hiddenIDs = new Set(hiddenPostIDs.value);
+  hiddenIDs.add(post.id);
+  hiddenPostIDs.value = hiddenIDs;
+  postMenuID.value = "";
+  try {
+    localStorage.setItem("frameslice-hidden-community-posts", JSON.stringify([...hiddenIDs]));
+    sessionNotice.value = "This post will stay hidden on this device.";
+  } catch (storageError) {
+    console.error("Could not save hidden community posts:", storageError);
+    sessionNotice.value = "This post is hidden for now, but could not be saved on this device.";
+  }
+}
+
+function openReportDialog(post) {
+  postMenuID.value = "";
+  if (!canInteract.value) {
+    signIn();
+    return;
+  }
+  reportPost.value = post;
+  reportReason.value = "spam";
+  reportDetails.value = "";
+}
+
+function closeReportDialog() {
+  reportPost.value = null;
+  reportReason.value = "spam";
+  reportDetails.value = "";
+  reportingPost.value = false;
+}
+
+async function submitPostReport() {
+  if (!reportPost.value || reportingPost.value) return;
+  const token = getDashboardAccessToken();
+  if (!token) {
+    signIn();
+    return;
+  }
+
+  reportingPost.value = true;
+  error.value = "";
+  try {
+    const response = await fetch(`${apiUrl}/api/community/posts/${encodeURIComponent(reportPost.value.id)}/report`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      cache: "no-store",
+      body: JSON.stringify({ reason: reportReason.value, details: reportDetails.value }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(typeof result?.error === "string" ? result.error : `Could not report this post (${response.status}).`);
+    }
+    closeReportDialog();
+    sessionNotice.value = "Thanks. The post report has been submitted for review.";
+  } catch (reportError) {
+    error.value = reportError instanceof Error ? reportError.message : "Could not report this post.";
+  } finally {
+    reportingPost.value = false;
+  }
 }
 
 async function signOut() {
@@ -639,6 +732,20 @@ function typeLabel(value) {
                   <time :datetime="post.created_at">{{ formatDate(post.created_at) }}</time>
                 </div>
                 <span class="problem-type">{{ typeLabel(post.problem_type) }}</span>
+                <div class="post-menu-wrap">
+                  <button
+                    type="button"
+                    class="post-menu-button"
+                    :aria-expanded="postMenuID === post.id"
+                    aria-haspopup="menu"
+                    :aria-label="`More options for ${post.username}'s post`"
+                    @click="togglePostMenu(post.id)"
+                  >⋯</button>
+                  <div v-if="postMenuID === post.id" class="post-menu" role="menu">
+                    <button type="button" role="menuitem" @click="openReportDialog(post)">Report this post</button>
+                    <button type="button" role="menuitem" @click="hidePost(post)">I don’t want to see this</button>
+                  </div>
+                </div>
               </header>
               <p class="post-message"><LinkifiedText :text="post.complaint" /></p>
               <footer class="post-actions">
@@ -728,6 +835,41 @@ function typeLabel(value) {
         </aside>
       </div>
     </section>
+
+    <div v-if="reportPost" class="report-modal-backdrop" role="presentation" @mousedown.self="closeReportDialog">
+      <section class="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-post-title">
+        <header>
+          <div>
+            <p class="eyebrow">COMMUNITY SAFETY</p>
+            <h2 id="report-post-title">Report this post</h2>
+          </div>
+          <button type="button" class="report-modal-close" aria-label="Close report dialog" @click="closeReportDialog">×</button>
+        </header>
+        <p class="report-post-preview">{{ reportPost.complaint }}</p>
+        <form @submit.prevent="submitPostReport">
+          <label>
+            Reason
+            <select v-model="reportReason" required>
+              <option value="spam">Spam or promotion</option>
+              <option value="harassment">Harassment or bullying</option>
+              <option value="inappropriate">Inappropriate content</option>
+              <option value="misinformation">Misinformation</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>
+            Details <span>(optional)</span>
+            <textarea v-model="reportDetails" maxlength="1000" rows="4" placeholder="Tell us what is wrong with this post."></textarea>
+          </label>
+          <div class="report-modal-actions">
+            <button type="button" class="report-cancel" @click="closeReportDialog">Cancel</button>
+            <Button variant="primary" type="submit" :disabled="reportingPost">
+              {{ reportingPost ? "Submitting…" : "Submit report" }}
+            </Button>
+          </div>
+        </form>
+      </section>
+    </div>
   </main>
 </template>
 
@@ -889,6 +1031,12 @@ h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .post-author strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .post-author time, .reply-item time { color: #898a98; font-size: 10px; }
 .problem-type { margin-left: auto; padding: 4px 8px; border: 1px solid #383443; border-radius: 999px; background: #211d2b; color: #c8b7f4; font-size: 10px; white-space: nowrap; }
+.post-menu-wrap { position: relative; }
+.post-menu-button { display: grid; width: 32px; height: 32px; place-items: center; border: 0; border-radius: 7px; background: transparent; color: #a9a7b4; font-size: 20px; line-height: 1; cursor: pointer; }
+.post-menu-button:hover, .post-menu-button[aria-expanded="true"] { background: #292a35; color: #fff; }
+.post-menu { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; width: 210px; padding: 5px; border: 1px solid #393a46; border-radius: 9px; background: #1b1c24; box-shadow: 0 14px 36px #0009; }
+.post-menu button { display: block; width: 100%; min-height: 36px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: #d7d5df; font: inherit; font-size: 11px; text-align: left; cursor: pointer; }
+.post-menu button:hover { background: #292a35; color: #fff; }
 .post-message { margin: 15px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .post-actions { gap: 16px; border-top: 1px solid #2a2b35; padding-top: 10px; }
 .post-actions button { padding: 4px 6px; border: 0; background: transparent; color: #a9a9b5; font: inherit; font-size: 12px; cursor: pointer; }
@@ -901,6 +1049,24 @@ h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .reply-form { align-items: flex-end; gap: 8px; }
 .reply-form textarea { min-width: 0; flex: 1; resize: vertical; padding: 9px; border: 1px solid #383944; border-radius: 7px; outline: none; background: #121319; color: #f3f2f7; font: inherit; }
 .reply-form textarea:focus { border-color: #9f85ec; }
+
+.report-modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: #08090dcc; }
+.report-modal { width: min(480px, 100%); padding: 18px; border: 1px solid #41414d; border-radius: 12px; background: #191a22; box-shadow: 0 24px 70px #000b; }
+.report-modal header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.report-modal h2 { margin: 0; font-size: 20px; }
+.report-modal-close { width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: #aaaab7; font-size: 20px; cursor: pointer; }
+.report-modal-close:hover { background: #292a35; color: #fff; }
+.report-post-preview { max-height: 88px; overflow: auto; margin: 14px 0; padding: 10px; border: 1px solid #30313b; border-radius: 8px; background: #121319; color: #bbb9c5; font-size: 11px; }
+.report-modal form { display: grid; gap: 12px; }
+.report-modal label { display: grid; gap: 6px; color: #cfcdd8; font-size: 11px; }
+.report-modal label span { color: #858593; }
+.report-modal select, .report-modal textarea { width: 100%; box-sizing: border-box; border: 1px solid #3a3b47; border-radius: 7px; background: #121319; color: #f3f2f7; font: inherit; }
+.report-modal select { height: 38px; padding: 0 9px; }
+.report-modal textarea { resize: vertical; padding: 9px; }
+.report-modal select:focus, .report-modal textarea:focus { border-color: #9f85ec; outline: none; }
+.report-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.report-cancel { min-height: 34px; padding: 0 12px; border: 1px solid #393a46; border-radius: 7px; background: transparent; color: #c6c4d0; cursor: pointer; }
+.report-cancel:hover { background: #292a35; color: #fff; }
 
 .community-sidebar { position: sticky; top: 20px; display: grid; gap: 12px; }
 .sidebar-card { padding: 17px; border: 1px solid #30313b; border-radius: 12px; background: linear-gradient(145deg, #1d1b27, #191a22 70%); }

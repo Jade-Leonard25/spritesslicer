@@ -97,6 +97,24 @@ export const communityReplyLikes = sqliteTable(
   ],
 );
 
+export const communityPostReports = sqliteTable(
+  "community_post_report",
+  {
+    id: text("id").primaryKey(),
+    postId: text("post_id")
+      .notNull()
+      .references(() => communityPosts.id, { onDelete: "cascade" }),
+    reporterUserId: text("reporter_user_id").notNull(),
+    reason: text("reason").notNull(),
+    details: text("details").notNull().default(""),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [
+    uniqueIndex("community_post_report_post_user_unique").on(table.postId, table.reporterUserId),
+    index("community_post_report_post_created_idx").on(table.postId, table.createdAt),
+  ],
+);
+
 export const communityNotifications = sqliteTable(
   "community_notification",
   {
