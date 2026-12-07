@@ -1,4 +1,5 @@
 <script setup>
+import { ArrowRight, CircleAlert } from "@lucide/vue";
 import { useRouter } from "vue-router";
 
 const message = sessionStorage.getItem("frameslice.dashboard-auth-error") || "Dashboard sign-in could not be verified.";
@@ -13,9 +14,9 @@ function retry() {
 <template>
   <main class="auth-redirect-error">
     <section>
-      <h1>Could not verify sign-in</h1>
+      <h1><CircleAlert :size="21" aria-hidden="true" />Could not verify sign-in</h1>
       <p>{{ message }}</p>
-      <button type="button" @click="retry">Return to sign in</button>
+      <button type="button" @click="retry">Return to sign in <ArrowRight :size="15" aria-hidden="true" /></button>
     </section>
   </main>
 </template>
@@ -39,6 +40,9 @@ section {
 }
 
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-size: 1.25rem;
 }
@@ -50,6 +54,9 @@ p {
 }
 
 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 0.75rem 1rem;
   border: 0;
   border-radius: 0.5rem;

@@ -1,13 +1,15 @@
 <script setup>
+import { ArrowRight, Gamepad2, Grid2X2, Image, Map, MessageCircle, Palette, Save, Sparkles } from "@lucide/vue";
+
 const guides = [
-  { id: "slicer", title: "Slice a sprite sheet" },
-  { id: "sprite", title: "Create a sprite" },
-  { id: "animation", title: "Animate frames" },
-  { id: "map", title: "Build a tile map" },
-  { id: "background", title: "Remove a background" },
-  { id: "game-engine", title: "Use the 2D Game Engine" },
-  { id: "community", title: "Visit the Community" },
-  { id: "files", title: "Save and export" },
+  { id: "slicer", title: "Slice a sprite sheet", icon: Grid2X2 },
+  { id: "sprite", title: "Create a sprite", icon: Palette },
+  { id: "animation", title: "Animate frames", icon: Sparkles },
+  { id: "map", title: "Build a tile map", icon: Map },
+  { id: "background", title: "Remove a background", icon: Image },
+  { id: "game-engine", title: "Use the 2D Game Engine", icon: Gamepad2 },
+  { id: "community", title: "Visit the Community", icon: MessageCircle },
+  { id: "files", title: "Save and export", icon: Save },
 ];
 </script>
 
@@ -31,7 +33,10 @@ const guides = [
     <div class="docs-layout">
       <nav class="docs-toc" aria-label="On this page">
         <strong>On this page</strong>
-        <a v-for="guide in guides" :key="guide.id" :href="`#${guide.id}`">{{ guide.title }}</a>
+        <a v-for="guide in guides" :key="guide.id" :href="`#${guide.id}`">
+          <component :is="guide.icon" :size="14" aria-hidden="true" />
+          {{ guide.title }}
+        </a>
       </nav>
 
       <article class="docs-article">
@@ -100,7 +105,7 @@ const guides = [
 
     <footer class="docs-footer">
       <span>Ready to create?</span>
-      <RouterLink to="/dashboard">Open the Dashboard <span aria-hidden="true">→</span></RouterLink>
+      <RouterLink to="/dashboard">Open the Dashboard <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
     </footer>
   </main>
 </template>
@@ -143,7 +148,7 @@ const guides = [
 .docs-layout { display: grid; max-width: 1080px; grid-template-columns: 220px minmax(0, 1fr); gap: 65px; margin: 0 auto; }
 .docs-toc { position: sticky; top: 24px; display: flex; height: max-content; flex-direction: column; gap: 10px; padding: 17px; border: 1px solid #ffffff10; border-radius: 10px; background: #171820; }
 .docs-toc strong { margin-bottom: 4px; color: #eeeaf6; font-size: 11px; }
-.docs-toc a { color: #9999a8; font-size: 10px; text-decoration: none; }
+.docs-toc a { display: flex; align-items: center; gap: 7px; color: #9999a8; font-size: 10px; text-decoration: none; }
 .docs-toc a:hover { color: #c7b5ff; }
 .docs-article section { position: relative; scroll-margin-top: 24px; margin: 0 0 42px; padding-bottom: 30px; border-bottom: 1px solid #ffffff10; }
 .guide-number { color: #a88cff; font-size: 9px; font-weight: 750; letter-spacing: 1px; }
@@ -158,7 +163,7 @@ const guides = [
 .docs-article kbd { padding: 2px 5px; }
 
 .docs-footer { display: flex; max-width: 1080px; align-items: center; justify-content: space-between; gap: 15px; margin: 0 auto; padding: 23px 0 12px; color: #9695a4; font-size: 11px; }
-.docs-footer a { color: #c4b5fd; font-weight: 650; text-decoration: none; }
+.docs-footer a { display: inline-flex; align-items: center; gap: 6px; color: #c4b5fd; font-weight: 650; text-decoration: none; }
 .docs-footer a:hover { color: #fff; }
 
 @media (max-width: 700px) {

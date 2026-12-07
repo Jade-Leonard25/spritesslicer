@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FolderOpen } from "@lucide/vue";
 import type { AssetMetadata } from "../engine/io/AssetLibrary";
 
 defineProps<{
@@ -21,7 +22,7 @@ function selectAsset(event: Event): void {
 
 <template>
   <label class="asset-picker">
-    <span>{{ label ?? "Shared assets" }}</span>
+    <span class="asset-picker-label"><FolderOpen :size="13" aria-hidden="true" />{{ label ?? "Shared assets" }}</span>
     <select :disabled="!assets.length" aria-label="Choose a shared project asset" @change="selectAsset">
       <option value="">{{ assets.length ? "Use shared asset…" : "No shared images yet" }}</option>
       <option v-for="asset in assets" :key="asset.id" :value="asset.id">
@@ -55,5 +56,11 @@ function selectAsset(event: Event): void {
 
 .asset-picker select:disabled {
   opacity: 0.6;
+}
+
+.asset-picker-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 </style>

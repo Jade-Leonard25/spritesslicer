@@ -1,6 +1,24 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from "vue";
-import { ChevronDown, ChevronUp, LogOut, Settings, UserRoundPen } from "@lucide/vue";
+import {
+  ChevronDown,
+  ChevronUp,
+  FilePlus2,
+  FolderOpen,
+  Gamepad2,
+  Image,
+  LogIn,
+  LogOut,
+  Map,
+  MessageCircle,
+  Palette,
+  Scissors,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  UserRoundPen,
+  Users,
+} from "@lucide/vue";
 import appIcon from "../../assets/icon.png";
 import Button from "../ui/Button.vue";
 import Sidebar from "../ui/Sidebar.vue";
@@ -15,6 +33,14 @@ defineProps({
 const emit = defineEmits(["switch", "new-project", "open-project", "sign-in", "sign-out", "settings", "change-profile", "community"]);
 const accountMenuOpen = ref(false);
 const accountMenuRoot = ref(null);
+const workspaceIcons = {
+  slicer: Scissors,
+  sprite: Palette,
+  animation: Sparkles,
+  map: Map,
+  background: Image,
+  "game-engine": Gamepad2,
+};
 
 function closeAccountMenuOnOutside(event) {
   if (!accountMenuRoot.value?.contains(event.target)) accountMenuOpen.value = false;
@@ -44,7 +70,7 @@ onUnmounted(() => document.removeEventListener("pointerdown", closeAccountMenuOn
       :title="collapsed ? item.label : ''"
       @click="emit('switch', item.id)"
     >
-      <span class="nav-icon">{{ item.icon }}</span>
+      <span class="nav-icon"><component :is="workspaceIcons[item.id]" :size="16" aria-hidden="true" /></span>
       <span v-if="!collapsed">{{ item.label }}</span>
       <span v-if="!collapsed && workspace === item.id" class="nav-dot"></span>
     </Button>
@@ -53,21 +79,21 @@ onUnmounted(() => document.removeEventListener("pointerdown", closeAccountMenuOn
       :title="collapsed ? 'Community' : ''"
       @click="emit('community')"
     >
-      <span class="nav-icon">◎</span>
+      <span class="nav-icon"><Users :size="16" aria-hidden="true" /></span>
       <span v-if="!collapsed">Community</span>
     </Button>
     <template v-if="!collapsed">
       <div class="sidebar-divider"></div>
       <div class="section-label">PROJECT</div>
-      <Button class="btn sidebar-action" @click="emit('new-project')">＋ New project</Button>
-      <Button class="btn sidebar-action" @click="emit('open-project')">Open project</Button>
+      <Button class="btn sidebar-action" @click="emit('new-project')"><FilePlus2 :size="14" aria-hidden="true" />New project</Button>
+      <Button class="btn sidebar-action" @click="emit('open-project')"><FolderOpen :size="14" aria-hidden="true" />Open project</Button>
     </template>
     <div v-else class="collapsed-actions">
-      <Button class="icon-button" title="New project" @click="emit('new-project')">＋</Button>
-      <Button class="icon-button" title="Open project" @click="emit('open-project')">O</Button>
+      <Button class="icon-button" title="New project" aria-label="New project" @click="emit('new-project')"><FilePlus2 :size="15" aria-hidden="true" /></Button>
+      <Button class="icon-button" title="Open project" aria-label="Open project" @click="emit('open-project')"><FolderOpen :size="15" aria-hidden="true" /></Button>
     </div>
     <div class="sidebar-spacer"></div>
-    <div v-if="!collapsed" class="offline-card"><span>●</span><div><strong>All files stay local</strong><small>No cloud processing</small></div></div>
+    <div v-if="!collapsed" class="offline-card"><ShieldCheck :size="15" aria-hidden="true" /><div><strong>All files stay local</strong><small>No cloud processing</small></div></div>
     <div ref="accountMenuRoot" class="account-menu-wrap" @keydown.esc.stop="accountMenuOpen = false">
       <template v-if="user">
         <Button
@@ -108,7 +134,7 @@ onUnmounted(() => document.removeEventListener("pointerdown", closeAccountMenuOn
         aria-label="Sign in (optional)"
         @click="emit('sign-in')"
       >
-        <span class="avatar">+</span>
+        <span class="avatar"><LogIn :size="15" aria-hidden="true" /></span>
         <span v-if="!collapsed" class="account-copy"><strong>Sign in</strong><small>Optional account</small></span>
       </Button>
     </div>

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from "vue";
+import { Grid2X2 } from "@lucide/vue";
 import MapAtlasTiles from "./MapAtlasTiles.vue";
 
 const props = defineProps({
@@ -91,7 +92,7 @@ function endSelection(event) {
   <section class="atlas-dock">
     <header class="atlas-dock-header">
       <div>
-        <strong>Tile Atlas</strong>
+        <strong><Grid2X2 :size="13" aria-hidden="true" /> Tile Atlas</strong>
         <small>{{ tileset ? `${tileset.name} · drag to select a rectangular region` : "Import a tileset image to select tiles" }}</small>
       </div>
       <span v-if="tileset" ref="sizeLabel" class="selection-size">Selection {{ selectionLabel }}</span>
@@ -128,7 +129,7 @@ function endSelection(event) {
 .atlas-dock { display: flex; min-height: 100px; max-height: 178px; flex: 0 0 150px; flex-direction: column; gap: 7px; padding: 8px 10px 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); }
 .atlas-dock-header { display: flex; min-height: 24px; align-items: center; justify-content: space-between; gap: 8px; }
 .atlas-dock-header strong, .atlas-dock-header small { display: block; }
-.atlas-dock-header strong { color: var(--text); font-size: 11px; font-weight: 650; }
+.atlas-dock-header strong { display: flex; align-items: center; gap: 5px; color: var(--text); font-size: 11px; font-weight: 650; }
 .atlas-dock-header small { max-width: 520px; margin-top: 2px; overflow: hidden; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .selection-size { flex: 0 0 auto; padding: 3px 6px; border: 1px solid #69559e; border-radius: 4px; background: var(--accent-bg); color: #d8ccff; font-size: 9px; }
 .atlas-scroll { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 4px; background: #101117; touch-action: none; }

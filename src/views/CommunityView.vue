@@ -1,6 +1,22 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
-import { Bell, ChevronDown, Heart, LogOut, MessageCircle, RefreshCw, UserRound, X } from "@lucide/vue";
+import {
+  Bell,
+  ChevronDown,
+  EyeOff,
+  Flag,
+  Heart,
+  LogOut,
+  MessageCircle,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Send,
+  Trash2,
+  UserRound,
+  Users,
+  X,
+} from "@lucide/vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "../components/ui/Button.vue";
 import Dialog from "../components/ui/Dialog.vue";
@@ -39,6 +55,8 @@ const notificationsOpen = ref(false);
 const accountMenuOpen = ref(false);
 const postMenuID = ref("");
 const hiddenPostIDs = ref(new Set());
+const deletePostTarget = ref(null);
+const deletePostError = ref("");
 const reportPost = ref(null);
 const reportReason = ref("spam");
 const reportDetails = ref("");
@@ -255,22 +273,36 @@ function togglePostMenu(postID) {
   accountMenuOpen.value = false;
 }
 
-async function deletePost(post) {
+function openDeletePostDialog(post) {
   postMenuID.value = "";
   if (!post.owned_by_me) return;
   if (!canInteract.value) {
     signIn();
     return;
   }
-  if (!window.confirm("Delete your post and its replies? This can’t be undone.")) return;
+  deletePostError.value = "";
+  deletePostTarget.value = post;
+}
+
+function closeDeletePostDialog() {
+  const postID = deletePostTarget.value?.id;
+  if (postID && deletingPosts.value.has(postID)) return;
+  deletePostTarget.value = null;
+  deletePostError.value = "";
+}
+
+async function confirmDeletePost() {
+  const post = deletePostTarget.value;
+  if (!post || !post.owned_by_me || deletingPosts.value.has(post.id)) return;
 
   const token = getDashboardAccessToken();
   if (!token) {
+    closeDeletePostDialog();
     signIn();
     return;
   }
 
-  error.value = "";
+  deletePostError.value = "";
   deletingPosts.value = new Set(deletingPosts.value).add(post.id);
   try {
     const response = await fetch(`${apiUrl}/api/community/posts/${encodeURIComponent(post.id)}`, {
@@ -294,9 +326,10 @@ async function deletePost(post) {
       replies.value = [];
       replyDraft.value = "";
     }
+    deletePostTarget.value = null;
     sessionNotice.value = "Your post and its replies were deleted.";
   } catch (deleteError) {
-    error.value = deleteError instanceof Error ? deleteError.message : "Could not delete this post.";
+    deletePostError.value = deleteError instanceof Error ? deleteError.message : "Could not delete this post.";
   } finally {
     const pending = new Set(deletingPosts.value);
     pending.delete(post.id);
@@ -866,11 +899,11 @@ function typeLabel(value) {
       <div class="community-heading">
         <div>
           <p class="eyebrow">FRAMESLICE COMMUNITY</p>
-          <h1>Community support</h1>
+          <h1><Users :size="24" aria-hidden="true" />Community support</h1>
           <p>Share problems and ideas, like posts, and help each other find answers.</p>
         </div>
         <Button class="new-report" variant="primary" type="button" @click="openAddPostDialog">
-          ＋ Add post
+          <Plus :size="15" aria-hidden="true" />Add post
         </Button>
       </div>
 
@@ -916,17 +949,17 @@ function typeLabel(value) {
                     aria-haspopup="menu"
                     :aria-label="`More options for ${post.username}'s post`"
                     @click="togglePostMenu(post.id)"
-                  >⋯</button>
+                  ><MoreHorizontal :size="17" aria-hidden="true" /></button>
                   <div v-if="postMenuID === post.id" class="post-menu" role="menu">
-                    <button type="button" role="menuitem" @click="openReportDialog(post)">Report this post</button>
-                    <button type="button" role="menuitem" @click="hidePost(post)">I’m not interested</button>
+                    <button type="button" role="menuitem" @click="openReportDialog(post)"><Flag :size="14" aria-hidden="true" />Report this post</button>
+                    <button type="button" role="menuitem" @click="hidePost(post)"><EyeOff :size="14" aria-hidden="true" />I’m not interested</button>
                     <button
                       v-if="post.owned_by_me"
                       type="button"
                       role="menuitem"
                       :disabled="deletingPosts.has(post.id)"
-                      @click="deletePost(post)"
-                    >{{ deletingPosts.has(post.id) ? "Deleting…" : "Delete post" }}</button>
+                      @click="openDeletePostDialog(post)"
+                    ><Trash2 :size="14" aria-hidden="true" />{{ deletingPosts.has(post.id) ? "Deleting…" : "Delete post" }}</button>
                   </div>
                 </div>
               </header>
@@ -939,10 +972,12 @@ function typeLabel(value) {
                   :aria-pressed="post.liked_by_me"
                   @click="toggleLike(post)"
                 >
-                  ♥ {{ post.likes }} <span>{{ post.liked_by_me ? "Liked" : "Like" }}</span>
+                  <Heart :size="14" :fill="post.liked_by_me ? 'currentColor' : 'none'" aria-hidden="true" />
+                  {{ post.likes }} <span>{{ post.liked_by_me ? "Liked" : "Like" }}</span>
                 </button>
                 <button type="button" @click="toggleReplies(post)">
-                  ◯ {{ post.replies }} <span>{{ post.replies === 1 ? "Reply" : "Replies" }}</span>
+                  <MessageCircle :size="14" aria-hidden="true" />
+                  {{ post.replies }} <span>{{ post.replies === 1 ? "Reply" : "Replies" }}</span>
                 </button>
                 <span v-if="!canInteract" class="sign-in-hint">Sign in to like or reply</span>
               </footer>
@@ -967,6 +1002,7 @@ function typeLabel(value) {
                 <form v-if="canInteract" class="reply-form" @submit.prevent="sendReply(post)">
                   <textarea v-model="replyDraft" maxlength="2000" rows="2" placeholder="Write a helpful reply…" required></textarea>
                   <Button variant="primary" type="submit" :disabled="sendingReply || !replyDraft.trim()">
+                    <Send v-if="!sendingReply" :size="14" aria-hidden="true" />
                     {{ sendingReply ? "Sending…" : "Reply" }}
                   </Button>
                 </form>
@@ -982,7 +1018,7 @@ function typeLabel(value) {
             <p class="sidebar-eyebrow">NEED HELP?</p>
             <h2>Report a problem</h2>
             <p>Tell the community what went wrong and get help from other creators.</p>
-            <RouterLink class="sidebar-action report-action" :to="{ name: 'feedback', query: { type: 'bug' } }">Write a report <span>↗</span></RouterLink>
+            <RouterLink class="sidebar-action report-action" :to="{ name: 'feedback', query: { type: 'bug' } }"><Flag :size="14" aria-hidden="true" />Write a report</RouterLink>
           </section>
 
           <section class="sidebar-card technical-card">
@@ -1075,6 +1111,47 @@ function typeLabel(value) {
           </Button>
         </div>
       </form>
+    </Dialog>
+
+    <Dialog
+      :open="Boolean(deletePostTarget)"
+      label="Delete community post"
+      size="sm"
+      backdrop-class="community-add-backdrop"
+      panel-class="community-add-dialog"
+      @close="closeDeletePostDialog"
+    >
+      <header class="add-post-header">
+        <div>
+          <p class="eyebrow">COMMUNITY POST</p>
+          <h2>Delete your post?</h2>
+        </div>
+        <button
+          type="button"
+          class="report-modal-close"
+          aria-label="Close dialog"
+          :disabled="Boolean(deletePostTarget && deletingPosts.has(deletePostTarget.id))"
+          @click="closeDeletePostDialog"
+        >×</button>
+      </header>
+      <p class="delete-post-copy">This permanently deletes the post and its replies. This action can’t be undone.</p>
+      <p v-if="deletePostError" class="add-post-error" role="alert">{{ deletePostError }}</p>
+      <div class="report-modal-actions">
+        <button
+          type="button"
+          class="report-cancel"
+          :disabled="Boolean(deletePostTarget && deletingPosts.has(deletePostTarget.id))"
+          @click="closeDeletePostDialog"
+        >Cancel</button>
+        <Button
+          variant="destructive"
+          type="button"
+          :disabled="Boolean(deletePostTarget && deletingPosts.has(deletePostTarget.id))"
+          @click="confirmDeletePost"
+        >
+          {{ deletePostTarget && deletingPosts.has(deletePostTarget.id) ? "Deleting…" : "Delete post" }}
+        </Button>
+      </div>
     </Dialog>
 
     <div v-if="reportPost" class="report-modal-backdrop" role="presentation" @mousedown.self="closeReportDialog">
@@ -1329,6 +1406,7 @@ h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .add-post-form textarea { min-height: 120px; resize: vertical; padding: 9px; }
 .add-post-form select:focus, .add-post-form textarea:focus { border-color: #9f85ec; outline: none; }
 .add-post-error { margin: 0; color: #ff9a91; font-size: 12px; }
+.delete-post-copy { margin: 0; color: #c6c4d0; font-size: 12px; line-height: 1.5; }
 :deep(.community-add-dialog) { width: min(480px, calc(100vw - 32px)); height: auto; max-height: calc(100vh - 32px); padding: 18px; gap: 16px; }
 :deep(.community-add-backdrop) { z-index: 110; padding: 16px; }
 

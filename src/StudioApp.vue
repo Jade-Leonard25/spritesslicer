@@ -1,5 +1,29 @@
 <script setup>
 import { defineAsyncComponent } from "vue";
+import {
+  Download,
+  Eraser,
+  Eye,
+  EyeOff,
+  FilePlus2,
+  Film,
+  Gamepad2,
+  ImagePlus,
+  Layers,
+  Map as MapIcon,
+  PaintBucket,
+  Pencil,
+  Pipette,
+  Plus,
+  Redo2,
+  Save,
+  ScanEye,
+  Trash2,
+  Undo2,
+  WandSparkles,
+  ZoomIn,
+  ZoomOut,
+} from "@lucide/vue";
 import { useRouter } from "vue-router";
 import "./app.css";
 import Button from "./components/ui/Button.vue";
@@ -20,6 +44,7 @@ import { useStudio } from "./composables/useStudio.js";
 
 const GameEngineEditor = defineAsyncComponent(() => import("./gameEngine/Main.vue"));
 const router = useRouter();
+const mapToolIcons = { pencil: Pencil, eraser: Eraser, fill: PaintBucket, eyedropper: Pipette };
 
 function openFeedback() {
   router.push({ name: "feedback" });
@@ -227,12 +252,12 @@ const {
         </div>
         <div class="slicer-toolbar">
           <div class="toolbar-group">
-            <Button class="btn" @click="chooseImage()">Open image</Button>
+            <Button class="btn" @click="chooseImage()"><ImagePlus :size="14" aria-hidden="true" />Open image</Button>
             <AssetLibraryPicker :assets="imageAssets" @select="chooseImageFromLibrary" />
           </div>
           <div class="toolbar-group">
-            <Button class="btn" title="Add a column immediately" :disabled="project.columns >= guideCountLimit('vertical')" @click="setGuideCount('vertical', 1)">Add vertical</Button>
-            <Button class="btn" title="Add a row immediately" :disabled="project.rows >= guideCountLimit('horizontal')" @click="setGuideCount('horizontal', 1)">Add horizontal</Button>
+            <Button class="btn" title="Add a column immediately" :disabled="project.columns >= guideCountLimit('vertical')" @click="setGuideCount('vertical', 1)"><Plus :size="14" aria-hidden="true" />Add vertical</Button>
+            <Button class="btn" title="Add a row immediately" :disabled="project.rows >= guideCountLimit('horizontal')" @click="setGuideCount('horizontal', 1)"><Plus :size="14" aria-hidden="true" />Add horizontal</Button>
           </div>
           <div class="toolbar-group guide-counts">
             <div class="count-control">
@@ -249,16 +274,16 @@ const {
             </div>
           </div>
           <div class="toolbar-group zoom-controls">
-            <Button class="btn compact" aria-label="Zoom out" @click="project.zoom = Math.max(25, project.zoom - 10)">−</Button>
+            <Button class="btn compact" aria-label="Zoom out" @click="project.zoom = Math.max(25, project.zoom - 10)"><ZoomOut :size="14" aria-hidden="true" /></Button>
             <span class="zoom-value">{{ project.zoom }}%</span>
-            <Button class="btn compact" aria-label="Zoom in" @click="project.zoom = Math.min(200, project.zoom + 10)">+</Button>
-            <Button class="btn compact" @click="project.zoom = 100">Fit</Button>
+            <Button class="btn compact" aria-label="Zoom in" @click="project.zoom = Math.min(200, project.zoom + 10)"><ZoomIn :size="14" aria-hidden="true" /></Button>
+            <Button class="btn compact" @click="project.zoom = 100"><ScanEye :size="14" aria-hidden="true" />Fit</Button>
             <span class="zoom-hint">Wheel: zoom · middle-drag: pan</span>
           </div>
           <div class="toolbar-group export-controls">
-            <Button class="btn" :disabled="!sourceImage" @click="exportSlices('png')">Export PNG</Button>
-            <Button class="btn" :disabled="!sourceImage" @click="exportSlices('jpg')">Export JPG</Button>
-            <Button class="btn" @click="switchWorkspace('animation')">Sprite animator</Button>
+            <Button class="btn" :disabled="!sourceImage" @click="exportSlices('png')"><Download :size="14" aria-hidden="true" />Export PNG</Button>
+            <Button class="btn" :disabled="!sourceImage" @click="exportSlices('jpg')"><Download :size="14" aria-hidden="true" />Export JPG</Button>
+            <Button class="btn" @click="switchWorkspace('animation')"><Film :size="14" aria-hidden="true" />Sprite animator</Button>
           </div>
         </div>
         <div class="slicer-layout" :style="{ '--slicer-panel-width': `${slicerPanelWidth}px` }">
@@ -267,7 +292,7 @@ const {
               <span class="empty-icon">Sheet</span>
               <h2>Slice a sprite sheet</h2>
               <p>Open a sheet, add rows or columns, then drag guides to adjust the slices.</p>
-              <Button class="btn primary" @click="chooseImage()">Choose sprite sheet</Button>
+              <Button class="btn primary" @click="chooseImage()"><ImagePlus :size="14" aria-hidden="true" />Choose sprite sheet</Button>
             </div>
             <div v-else class="canvas-viewport">
               <div class="ruler-top"><span>0 px</span><span>{{ sourceImage.naturalWidth }} px</span></div>
@@ -305,12 +330,12 @@ const {
 
       <section v-else-if="workspace === 'sprite'" class="workspace">
         <div class="action-row">
-          <Button class="btn" :disabled="!spriteUndo.length" @click="undoSprite">Undo</Button>
-          <Button class="btn" :disabled="!spriteRedo.length" @click="redoSprite">Redo</Button>
-          <Button class="btn" @click="newSprite">＋ New</Button>
+          <Button class="btn" :disabled="!spriteUndo.length" @click="undoSprite"><Undo2 :size="14" aria-hidden="true" />Undo</Button>
+          <Button class="btn" :disabled="!spriteRedo.length" @click="redoSprite"><Redo2 :size="14" aria-hidden="true" />Redo</Button>
+          <Button class="btn" @click="newSprite"><FilePlus2 :size="14" aria-hidden="true" />New</Button>
           <AssetLibraryPicker :assets="imageAssets" label="Use image" @select="importSpriteFromLibrary" />
-          <Button class="btn" @click="saveSpriteDraft">Save draft</Button>
-          <Button class="btn primary" @click="exportSprite">Export PNG</Button>
+          <Button class="btn" @click="saveSpriteDraft"><Save :size="14" aria-hidden="true" />Save draft</Button>
+          <Button class="btn primary" @click="exportSprite"><Download :size="14" aria-hidden="true" />Export PNG</Button>
           <span class="count-label">{{ spriteZoom }}% · wheel: zoom · middle-drag: pan</span>
         </div>
         <div class="sprite-layout" :style="{ '--sprite-tools-width': `${spriteToolsWidth}px`, '--sprite-inspector-width': `${spriteInspectorWidth}px` }">
@@ -360,19 +385,19 @@ const {
 
       <section v-else-if="workspace === 'map'" class="workspace map-workspace">
         <div class="toolbar-wrap">
-          <Button class="btn" :disabled="mapView !== 'top'" @click="newMap">＋ New map</Button>
+          <Button class="btn" :disabled="mapView !== 'top'" @click="newMap"><FilePlus2 :size="14" aria-hidden="true" />New map</Button>
           <AssetLibraryPicker :assets="imageAssets" label="Shared tilesets" @select="addMapTilesetFromLibrary" />
-          <Button class="btn" @click="chooseMapView('iso')">3D preview</Button>
-          <Button class="btn" @click="saveMap(true)">Save map</Button>
-          <Button class="btn primary" @click="exportCurrent('png')">Export PNG</Button>
+          <Button class="btn" @click="chooseMapView('iso')"><Gamepad2 :size="14" aria-hidden="true" />3D preview</Button>
+          <Button class="btn" @click="saveMap(true)"><Save :size="14" aria-hidden="true" />Save map</Button>
+          <Button class="btn primary" @click="exportCurrent('png')"><Download :size="14" aria-hidden="true" />Export PNG</Button>
           <span class="toolbar-separator"></span>
-          <Button v-for="tool in ['pencil', 'eraser', 'fill', 'eyedropper']" :key="tool" class="btn compact" :class="{ selected: mapTool === tool }" :disabled="mapView !== 'top'" @click="mapTool = tool">{{ tool[0].toUpperCase() + tool.slice(1) }}</Button>
+          <Button v-for="tool in ['pencil', 'eraser', 'fill', 'eyedropper']" :key="tool" class="btn compact" :class="{ selected: mapTool === tool }" :disabled="mapView !== 'top'" @click="mapTool = tool"><component :is="mapToolIcons[tool]" :size="14" aria-hidden="true" />{{ tool[0].toUpperCase() + tool.slice(1) }}</Button>
           <label class="check-row grid-toggle"><input v-model="mapGridVisible" type="checkbox" :disabled="mapView !== 'top'" @change="drawMapPreview" /> Grid</label>
           <div class="map-toolbar-zoom">
-            <Button class="btn compact" aria-label="Zoom out" @click="mapZoom = Math.max(25, mapZoom - 10)">−</Button>
+            <Button class="btn compact" aria-label="Zoom out" @click="mapZoom = Math.max(25, mapZoom - 10)"><ZoomOut :size="14" aria-hidden="true" /></Button>
             <span>{{ mapZoom }}%</span>
-            <Button class="btn compact" aria-label="Zoom in" @click="mapZoom = Math.min(400, mapZoom + 10)">+</Button>
-            <Button class="btn compact" @click="mapZoom = 100">Fit</Button>
+            <Button class="btn compact" aria-label="Zoom in" @click="mapZoom = Math.min(400, mapZoom + 10)"><ZoomIn :size="14" aria-hidden="true" /></Button>
+            <Button class="btn compact" @click="mapZoom = 100"><ScanEye :size="14" aria-hidden="true" />Fit</Button>
           </div>
           <span class="count-label">{{ mapZoom }}% · wheel: zoom · middle-drag: pan · {{ mapViewLabel }}</span>
         </div>
@@ -406,12 +431,12 @@ const {
               @update:height="mapHeightInput = $event"
               @apply="resizeMap"
             />
-            <div class="panel-label layer-heading">LAYERS <Button class="icon-button" title="Add layer" @click="addMapLayer">＋</Button></div>
+            <div class="panel-label layer-heading"><Layers :size="13" aria-hidden="true" />LAYERS <Button class="icon-button" title="Add layer" aria-label="Add layer" @click="addMapLayer"><Plus :size="14" aria-hidden="true" /></Button></div>
             <div class="layer-list">
               <div v-for="(layer, index) in mapDoc.layers" :key="layer.id" class="layer-row" :class="{ active: mapLayer === index }">
                 <Button class="layer-name" @click="mapLayer = index">{{ layer.name }}</Button>
-                <Button class="icon-button layer-action" :title="layer.visible ? 'Hide layer' : 'Show layer'" @click="toggleMapLayerVisibility(layer)">{{ layer.visible ? "◉" : "○" }}</Button>
-                <Button class="icon-button layer-action" :disabled="mapDoc.layers.length === 1" title="Delete layer" @click="deleteMapLayer(index)">×</Button>
+                <Button class="icon-button layer-action" :title="layer.visible ? 'Hide layer' : 'Show layer'" :aria-label="layer.visible ? 'Hide layer' : 'Show layer'" @click="toggleMapLayerVisibility(layer)"><component :is="layer.visible ? Eye : EyeOff" :size="14" aria-hidden="true" /></Button>
+                <Button class="icon-button layer-action" :disabled="mapDoc.layers.length === 1" title="Delete layer" aria-label="Delete layer" @click="deleteMapLayer(index)"><Trash2 :size="14" aria-hidden="true" /></Button>
               </div>
             </div>
             <MapTilesetSidebar
@@ -444,12 +469,12 @@ const {
           <header class="map-view-dialog-header">
             <div><strong>Top-down 3D preview</strong><small>Isometric projection · read-only</small></div>
             <div class="map-view-zoom">
-              <Button class="btn compact" aria-label="Zoom out" @click="mapProjectionZoom = Math.max(25, mapProjectionZoom - 10)">−</Button>
+              <Button class="btn compact" aria-label="Zoom out" @click="mapProjectionZoom = Math.max(25, mapProjectionZoom - 10)"><ZoomOut :size="14" aria-hidden="true" /></Button>
               <span>{{ mapProjectionZoom }}%</span>
-              <Button class="btn compact" aria-label="Zoom in" @click="mapProjectionZoom = Math.min(400, mapProjectionZoom + 10)">+</Button>
-              <Button class="btn compact" @click="mapProjectionZoom = 100">Fit</Button>
+              <Button class="btn compact" aria-label="Zoom in" @click="mapProjectionZoom = Math.min(400, mapProjectionZoom + 10)"><ZoomIn :size="14" aria-hidden="true" /></Button>
+              <Button class="btn compact" @click="mapProjectionZoom = 100"><ScanEye :size="14" aria-hidden="true" />Fit</Button>
             </div>
-            <Button class="icon-button" aria-label="Close view" title="Close view" @click="closeMapViewDialog">×</Button>
+            <Button class="icon-button" aria-label="Close view" title="Close view" @click="closeMapViewDialog"><span aria-hidden="true">×</span></Button>
           </header>
           <div class="map-projection-stage" @pointerdown="startCanvasPan" @pointermove="moveCanvasPan" @pointerup="endCanvasPan" @pointercancel="endCanvasPan">
             <canvas
@@ -474,10 +499,10 @@ const {
 
       <section v-else class="workspace bg-workspace">
         <div class="toolbar-wrap">
-          <Button class="btn" @click="chooseBackgroundImage()">Choose image</Button>
+          <Button class="btn" @click="chooseBackgroundImage()"><ImagePlus :size="14" aria-hidden="true" />Choose image</Button>
           <AssetLibraryPicker :assets="imageAssets" label="Use shared image" @select="chooseBackgroundFromLibrary" />
-          <Button class="btn primary" :disabled="!bgImage" @click="processBackground">Remove background</Button>
-          <Button class="btn" :disabled="!bgProcessed" @click="exportBackground">Export PNG</Button>
+          <Button class="btn primary" :disabled="!bgImage" @click="processBackground"><WandSparkles :size="14" aria-hidden="true" />Remove background</Button>
+          <Button class="btn" :disabled="!bgProcessed" @click="exportBackground"><Download :size="14" aria-hidden="true" />Export PNG</Button>
           <span class="muted">{{ bgImageName || "Edge-connected color removal · hard alpha threshold" }}</span>
           <span class="count-label">{{ bgZoom }}% · wheel: zoom · middle-drag: pan</span>
         </div>
@@ -485,7 +510,7 @@ const {
           <section class="canvas-frame bg-frame" @pointerdown="startCanvasPan" @pointermove="moveCanvasPan" @pointerup="endCanvasPan" @pointercancel="endCanvasPan">
             <div v-if="!bgImage" class="empty-state">
               <span class="empty-icon">BG</span><h2>Remove a flat background</h2><p>Sample edge-connected pixels and export a transparent PNG.</p>
-              <Button class="btn primary" @click="chooseBackgroundImage()">Choose image</Button>
+              <Button class="btn primary" @click="chooseBackgroundImage()"><ImagePlus :size="14" aria-hidden="true" />Choose image</Button>
             </div>
             <div v-else class="canvas-viewport"><canvas ref="bgCanvas" class="bg-canvas" :style="{ transform: `scale(${bgZoom / 100})` }" title="Scroll to zoom" @wheel.prevent="zoomCanvas($event, 'background')"></canvas></div>
           </section>

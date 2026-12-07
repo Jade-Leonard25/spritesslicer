@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from "vue";
-import { Heart, MessageCircle } from "@lucide/vue";
+import { Heart, MessageCircle, Send, X } from "@lucide/vue";
 import Button from "../ui/Button.vue";
 import LinkifiedText from "./LinkifiedText.vue";
 
@@ -74,8 +74,9 @@ async function submitReply() {
         required
       ></textarea>
       <div class="reply-thread-form-actions">
-        <Button variant="ghost" size="sm" @click="replyFormOpen = false">Cancel</Button>
+        <Button variant="ghost" size="sm" @click="replyFormOpen = false"><X :size="13" aria-hidden="true" />Cancel</Button>
         <Button variant="primary" size="sm" type="submit" :disabled="sendingReply || !draft.trim()">
+          <Send v-if="!sendingReply" :size="13" aria-hidden="true" />
           {{ sendingReply ? "Sending…" : "Reply" }}
         </Button>
       </div>

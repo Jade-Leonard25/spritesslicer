@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { FileText, ShieldCheck } from "@lucide/vue";
 import { useRoute } from "vue-router";
 
 const route = useRoute();
@@ -95,14 +96,17 @@ const document = computed(() => documents[route.name] || documents["privacy-poli
     <header class="legal-header">
       <RouterLink class="legal-brand" to="/community">FrameSlice</RouterLink>
       <nav aria-label="Legal pages">
-        <RouterLink to="/privacy-policy">Privacy Policy</RouterLink>
-        <RouterLink to="/terms-of-service">Terms of Service</RouterLink>
+        <RouterLink to="/privacy-policy"><ShieldCheck :size="14" aria-hidden="true" />Privacy Policy</RouterLink>
+        <RouterLink to="/terms-of-service"><FileText :size="14" aria-hidden="true" />Terms of Service</RouterLink>
       </nav>
     </header>
 
     <article class="legal-content">
       <p class="legal-eyebrow">FRAMESLICE</p>
-      <h1>{{ document.title }}</h1>
+      <h1>
+        <component :is="route.name === 'privacy-policy' ? ShieldCheck : FileText" :size="27" aria-hidden="true" />
+        {{ document.title }}
+      </h1>
       <p class="legal-updated">Last updated: December 7, 2026</p>
       <p class="legal-intro">{{ document.intro }}</p>
 
@@ -141,7 +145,7 @@ const document = computed(() => documents[route.name] || documents["privacy-poli
 }
 
 .legal-header nav { gap: 18px; }
-.legal-header a { color: #bcb4d5; text-decoration: none; }
+.legal-header a { display: inline-flex; align-items: center; gap: 6px; color: #bcb4d5; text-decoration: none; }
 .legal-header a:hover, .legal-content a:hover { color: #fff; }
 .legal-header .legal-brand { color: #fff; font-size: 15px; font-weight: 700; }
 
@@ -158,7 +162,7 @@ const document = computed(() => documents[route.name] || documents["privacy-poli
   letter-spacing: 1.4px;
 }
 
-h1 { margin: 0; color: #fff; font-size: clamp(30px, 5vw, 42px); line-height: 1.2; }
+h1 { display: flex; align-items: center; gap: 10px; margin: 0; color: #fff; font-size: clamp(30px, 5vw, 42px); line-height: 1.2; }
 .legal-updated { margin: 12px 0 26px; color: #9698a7; font-size: 12px; }
 .legal-intro { margin: 0 0 34px; color: #d3d3dc; font-size: 16px; }
 .legal-content section { margin: 30px 0; }

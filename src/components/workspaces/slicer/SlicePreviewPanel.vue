@@ -1,4 +1,5 @@
 <script setup>
+import { Check, ChevronLeft, ChevronRight, Download, Eraser, Film } from "@lucide/vue";
 import Button from "../../ui/Button.vue";
 
 defineProps({
@@ -20,9 +21,9 @@ const emit = defineEmits(["change-page", "remove-background", "export-background
         <small>{{ total }} slices<span v-if="excludedCount"> · {{ excludedCount }} excluded from animation</span></small>
       </div>
       <div class="pager">
-        <Button class="icon-button" :disabled="page === 0" @click="emit('change-page', -1)">‹</Button>
+        <Button class="icon-button" :disabled="page === 0" aria-label="Previous preview page" @click="emit('change-page', -1)"><ChevronLeft :size="15" aria-hidden="true" /></Button>
         <span>{{ page + 1 }}/{{ pageCount }}</span>
-        <Button class="icon-button" :disabled="page + 1 >= pageCount" @click="emit('change-page', 1)">›</Button>
+        <Button class="icon-button" :disabled="page + 1 >= pageCount" aria-label="Next preview page" @click="emit('change-page', 1)"><ChevronRight :size="15" aria-hidden="true" /></Button>
       </div>
     </div>
     <div class="slice-list">
@@ -36,9 +37,9 @@ const emit = defineEmits(["change-page", "remove-background", "export-background
             :aria-pressed="slice.excludedFromAnimation"
             :title="slice.excludedFromAnimation ? 'Keep this slice in the animation' : 'Exclude this slice from the animation'"
             @click="emit('toggle-animation', slice)"
-          >{{ slice.excludedFromAnimation ? "Keep in animation" : "Exclude from animation" }}</Button>
-          <Button class="btn compact" title="Uses the current background-removal settings" @click="emit('remove-background', slice)">{{ slice.processedSrc ? "Reprocess BG" : "Remove BG" }}</Button>
-          <Button v-if="slice.processedSrc" class="btn compact" @click="emit('export-background', slice)">Export PNG</Button>
+          ><Check v-if="slice.excludedFromAnimation" :size="13" aria-hidden="true" /><Film v-else :size="13" aria-hidden="true" />{{ slice.excludedFromAnimation ? "Keep in animation" : "Exclude from animation" }}</Button>
+          <Button class="btn compact" title="Uses the current background-removal settings" @click="emit('remove-background', slice)"><Eraser :size="13" aria-hidden="true" />{{ slice.processedSrc ? "Reprocess BG" : "Remove BG" }}</Button>
+          <Button v-if="slice.processedSrc" class="btn compact" @click="emit('export-background', slice)"><Download :size="13" aria-hidden="true" />Export PNG</Button>
         </div>
       </div>
       <p v-if="!slices.length" class="muted small-note">Open a sheet to preview its slices.</p>

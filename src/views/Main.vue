@@ -1,5 +1,6 @@
 <script setup>
 import { motion } from "motion-v";
+import { ArrowRight, BookOpen, Grid2X2, LogIn, Pencil, ShieldCheck, Users } from "@lucide/vue";
 import brandIcon from "../assets/icon.png";
 
 const features = [
@@ -8,18 +9,21 @@ const features = [
     title: "Slice with precision",
     description: "Turn a sprite sheet into clean, export-ready frames in a few clicks.",
     icon: "grid",
+    iconComponent: Grid2X2,
   },
   {
     number: "02",
     title: "Make every pixel count",
     description: "Draw sprites, build animations, and shape tile maps in one studio.",
     icon: "pixel",
+    iconComponent: Pencil,
   },
   {
     number: "03",
     title: "Keep it yours",
     description: "Create in your browser. Your artwork stays on your device.",
     icon: "local",
+    iconComponent: ShieldCheck,
   },
 ];
 
@@ -44,7 +48,7 @@ const pixelColors = [
 
       <nav class="landing-nav" aria-label="Main navigation">
         <a href="#features">Features</a>
-        <RouterLink to="/community">Community</RouterLink>
+        <RouterLink to="/community"><Users :size="15" aria-hidden="true" />Community</RouterLink>
       </nav>
 
       <div class="landing-header-actions">
@@ -63,8 +67,8 @@ const pixelColors = [
           </svg>
           <span>GitHub</span>
         </a>
-        <RouterLink class="signin-link" to="/login">Sign in</RouterLink>
-        <RouterLink class="header-dashboard" to="/dashboard">Open studio</RouterLink>
+        <RouterLink class="signin-link" to="/login"><LogIn :size="15" aria-hidden="true" />Sign in</RouterLink>
+        <RouterLink class="header-dashboard" to="/dashboard">Open studio <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
       </div>
     </header>
 
@@ -88,15 +92,11 @@ const pixelColors = [
         <div class="hero-actions">
           <RouterLink class="hero-button primary-button" to="/dashboard">
             Dashboard
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M4.5 10h10m-4-4 4 4-4 4" />
-            </svg>
+            <ArrowRight :size="16" aria-hidden="true" />
           </RouterLink>
           <RouterLink class="hero-button secondary-button" to="/documentation">
+            <BookOpen :size="16" aria-hidden="true" />
             Documentation
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M11 4.5h4.5V9M15 5l-6.5 6.5M13 11.5v3h-8v-8h3" />
-            </svg>
           </RouterLink>
         </div>
         <p class="hero-note">Free, open-source tools <span>·</span> MIT OR Apache-2.0 <span>·</span> Made for creators</p>
@@ -176,9 +176,7 @@ const pixelColors = [
         >
           <div class="feature-card-top">
             <span class="feature-icon" :class="`icon-${feature.icon}`">
-              <span v-if="feature.icon === 'grid'">▦</span>
-              <span v-else-if="feature.icon === 'pixel'">✳</span>
-              <span v-else>◈</span>
+              <component :is="feature.iconComponent" :size="22" :stroke-width="1.8" aria-hidden="true" />
             </span>
             <span class="feature-number">{{ feature.number }}</span>
           </div>
@@ -190,7 +188,7 @@ const pixelColors = [
 
     <section class="landing-bottom">
       <p>Got an idea in your head?</p>
-      <RouterLink to="/dashboard">Let's make it real <span>→</span></RouterLink>
+      <RouterLink to="/dashboard">Let's make it real <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
     </section>
 
     <footer class="landing-footer">
@@ -253,6 +251,7 @@ const pixelColors = [
 .signin-link,
 .github-link,
 .landing-footer nav a { color: #a7a5b4; font-size: 12px; text-decoration: none; transition: color .18s ease; }
+.landing-nav a, .signin-link, .header-dashboard { display: inline-flex; align-items: center; gap: 7px; }
 .landing-nav a:hover,
 .signin-link:hover,
 .github-link:hover,
@@ -348,9 +347,9 @@ const pixelColors = [
 
 .landing-bottom { display: flex; min-height: 126px; align-items: center; justify-content: center; gap: 14px; padding: 25px; border-top: 1px solid #ffffff0b; border-bottom: 1px solid #ffffff0b; background: #ffffff03; }
 .landing-bottom p { margin: 0; color: #9a99a8; font-size: 12px; }
-.landing-bottom a { color: #c6b4ff; font-size: 12px; font-weight: 650; text-decoration: none; }
-.landing-bottom a span { display: inline-block; margin-left: 5px; transition: transform .16s ease; }
-.landing-bottom a:hover span { transform: translateX(4px); }
+.landing-bottom a { display: inline-flex; align-items: center; gap: 6px; color: #c6b4ff; font-size: 12px; font-weight: 650; text-decoration: none; }
+.landing-bottom a:hover svg { transform: translateX(4px); }
+.landing-bottom a svg { transition: transform .16s ease; }
 
 .landing-footer { display: flex; width: min(100% - 64px, 1120px); min-height: 82px; align-items: center; gap: 18px; margin: 0 auto; }
 .footer-brand { font-size: 12px; }

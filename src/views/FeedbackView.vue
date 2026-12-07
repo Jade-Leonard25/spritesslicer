@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from "vue";
+import { ArrowLeft, ArrowRight, Bug, Grid2X2, Mail, MessageSquare, Send, UserRound, Users } from "@lucide/vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "../components/ui/Button.vue";
 import {
@@ -90,25 +91,25 @@ async function submitFeedback() {
     <header class="feedback-page-header">
       <RouterLink class="brand" to="/dashboard">FrameSlice</RouterLink>
       <nav aria-label="Dashboard navigation">
-        <RouterLink to="/community">Community</RouterLink>
-        <RouterLink to="/dashboard">Dashboard</RouterLink>
+        <RouterLink to="/community"><Users :size="14" aria-hidden="true" />Community</RouterLink>
+        <RouterLink to="/dashboard"><Grid2X2 :size="14" aria-hidden="true" />Dashboard</RouterLink>
       </nav>
     </header>
 
     <section class="feedback-card">
-      <RouterLink class="back-link" to="/community">← Community support</RouterLink>
-      <p class="eyebrow">FEEDBACK & SUPPORT</p>
-      <h1>Report a problem</h1>
+      <RouterLink class="back-link" to="/community"><ArrowLeft :size="14" aria-hidden="true" />Community support</RouterLink>
+      <p class="eyebrow"><MessageSquare :size="13" aria-hidden="true" /> FEEDBACK & SUPPORT</p>
+      <h1><Bug :size="24" aria-hidden="true" />Report a problem</h1>
       <p class="intro">Share a problem or question with the FrameSlice community. Your email stays private.</p>
 
       <p v-if="loading" class="page-state">Verifying your account…</p>
       <form v-else-if="user" class="feedback-form" @submit.prevent="submitFeedback">
         <label>
-          Username
+          <span class="feedback-label"><UserRound :size="13" aria-hidden="true" />Username</span>
           <input :value="user.name" type="text" autocomplete="name" readonly />
         </label>
         <label>
-          Email
+          <span class="feedback-label"><Mail :size="13" aria-hidden="true" />Email</span>
           <input :value="user.email" type="email" autocomplete="email" readonly />
         </label>
         <label>
@@ -134,8 +135,9 @@ async function submitFeedback() {
         </label>
         <p v-if="error" class="error-message" role="alert">{{ error }}</p>
         <div class="form-actions">
-          <RouterLink class="secondary-button" to="/community">Cancel</RouterLink>
+          <RouterLink class="secondary-button" to="/community"><ArrowLeft :size="14" aria-hidden="true" />Cancel</RouterLink>
           <Button variant="primary" type="submit" :disabled="sending">
+            <Send v-if="!sending" :size="14" aria-hidden="true" />
             {{ sending ? "Sending…" : "Submit report" }}
           </Button>
         </div>
@@ -172,6 +174,9 @@ async function submitFeedback() {
 
 .feedback-page-header a,
 .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: #bcb4d5;
   text-decoration: none;
 }
@@ -201,6 +206,9 @@ async function submitFeedback() {
 }
 
 .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 28px 0 5px;
   color: #b7a0ff;
   font-size: 10px;
@@ -209,6 +217,9 @@ async function submitFeedback() {
 }
 
 h1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 0;
   font-size: 28px;
   letter-spacing: -.04em;
@@ -231,6 +242,7 @@ h1 {
   color: #d3d1db;
   font-size: 12px;
 }
+.feedback-label { display: inline-flex; align-items: center; gap: 6px; }
 
 .feedback-form input,
 .feedback-form select,

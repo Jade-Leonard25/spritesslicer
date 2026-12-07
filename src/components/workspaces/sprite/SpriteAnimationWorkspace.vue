@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { Download, Film, Pause, Play } from "@lucide/vue";
 import { motion } from "motion-v";
 import Button from "../../ui/Button.vue";
 import Input from "../../ui/Input.vue";
@@ -210,8 +211,11 @@ onUnmounted(() => {
           <Input :model-value="duration" type="number" min="40" max="1000" step="10" aria-label="Frame duration in milliseconds" @change="updateDuration" />
           <span>ms</span>
         </label>
-        <Button :disabled="frames.length < 2" @click="togglePlayback">{{ playing ? "Pause" : "Play" }}</Button>
-        <Button variant="primary" :disabled="!frames.length" @click="exportSpritesheet">Export spritesheet</Button>
+        <Button :disabled="frames.length < 2" @click="togglePlayback">
+          <component :is="playing ? Pause : Play" :size="14" aria-hidden="true" />
+          {{ playing ? "Pause" : "Play" }}
+        </Button>
+        <Button variant="primary" :disabled="!frames.length" @click="exportSpritesheet"><Download :size="14" aria-hidden="true" />Export spritesheet</Button>
       </div>
     </header>
 
@@ -299,7 +303,7 @@ onUnmounted(() => {
           <img :src="sourceImage" :alt="sourceName || 'Imported sprite sheet'" />
           <span>{{ sourceName || "Imported sprite sheet" }}</span>
         </div>
-        <Button variant="primary" @click="emit('open-slicer')">Open Image Slicer</Button>
+        <Button variant="primary" @click="emit('open-slicer')"><Film :size="14" aria-hidden="true" />Open Image Slicer</Button>
       </div>
     </div>
     <p v-if="exportError" class="error-text">{{ exportError }}</p>

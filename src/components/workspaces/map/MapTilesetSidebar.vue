@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from "vue";
+import { FileUp, ImagePlus, Trash2 } from "@lucide/vue";
 import Button from "../../ui/Button.vue";
 
 defineProps({
@@ -33,7 +34,7 @@ function dropImage(event) {
         <strong>Tile Sets</strong>
         <small>Import an atlas and choose tiles</small>
       </div>
-      <Button class="btn compact" @click="emit('import')">Import image</Button>
+      <Button class="btn compact" @click="emit('import')"><ImagePlus :size="13" aria-hidden="true" />Import image</Button>
     </header>
 
     <div class="tile-source-size">
@@ -53,7 +54,7 @@ function dropImage(event) {
     >
       <strong>Drop a tileset image here</strong>
       <small>PNG, JPG, WEBP or BMP · tiles are sliced at the size above</small>
-      <Button class="browse-button" @click="emit('import')">Browse files…</Button>
+      <Button class="browse-button" @click="emit('import')"><FileUp :size="13" aria-hidden="true" />Browse files…</Button>
     </div>
 
     <div v-if="tilesets.length" class="tileset-library">
@@ -78,7 +79,7 @@ function dropImage(event) {
           :aria-label="`Remove ${tileset.name}`"
           title="Remove image and its placed tiles"
           @click.stop="emit('remove-tileset', tileset.id)"
-        >×</Button>
+        ><Trash2 :size="14" aria-hidden="true" /></Button>
       </div>
     </div>
 
@@ -99,7 +100,7 @@ function dropImage(event) {
 .tileset-dropzone.dragging { border-color: var(--accent); background: var(--accent-bg); }
 .tileset-dropzone strong { color: #ded8ef; font-size: 10px; font-weight: 550; }
 .tileset-dropzone small { color: var(--muted); font-size: 8px; line-height: 1.35; }
-.browse-button { padding: 2px 5px; border: 0; background: transparent; color: var(--accent); font-size: 9px; cursor: pointer; }
+.browse-button { display: inline-flex; align-items: center; gap: 5px; padding: 2px 5px; border: 0; background: transparent; color: var(--accent); font-size: 9px; cursor: pointer; }
 .browse-button:hover { text-decoration: underline; }
 .tileset-library { display: flex; max-height: 160px; flex-direction: column; gap: 4px; overflow-y: auto; }
 .dock-section-title { color: var(--muted); font-size: 8px; font-weight: 700; letter-spacing: .8px; }

@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from "vue";
+import { ArrowLeft, ArrowRight, CircleAlert, LockKeyhole, Mail, UserRound } from "@lucide/vue";
 import { useRouter } from "vue-router";
 import brandIcon from "../../assets/icon.png";
 import { beginOAuthSignIn, submitDashboardCredentials } from "../../lib/dashboardSession.js";
@@ -83,15 +84,15 @@ async function signInWith(provider) {
 
       <form class="auth-form" @submit.prevent="submit">
         <label v-if="isRegister">
-          Name
+          <span class="auth-field-label"><UserRound :size="13" aria-hidden="true" />Name</span>
           <input v-model="name" name="name" autocomplete="name" required maxlength="100" />
         </label>
         <label>
-          Email
+          <span class="auth-field-label"><Mail :size="13" aria-hidden="true" />Email</span>
           <input v-model="email" name="email" type="email" autocomplete="email" required />
         </label>
         <label>
-          Password
+          <span class="auth-field-label"><LockKeyhole :size="13" aria-hidden="true" />Password</span>
           <input
             v-model="password"
             name="password"
@@ -101,9 +102,10 @@ async function signInWith(provider) {
             required
           />
         </label>
-        <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
+        <p v-if="error" class="auth-error" role="alert"><CircleAlert :size="14" aria-hidden="true" />{{ error }}</p>
         <button class="auth-submit" type="submit" :disabled="busy">
           {{ busy ? "Please wait…" : isRegister ? "Create account" : "Sign in" }}
+          <ArrowRight v-if="!busy" :size="15" aria-hidden="true" />
         </button>
       </form>
 
@@ -117,7 +119,7 @@ async function signInWith(provider) {
         <RouterLink to="/privacy-policy">Privacy Policy</RouterLink>
         <RouterLink to="/terms-of-service">Terms of Service</RouterLink>
       </nav>
-      <RouterLink class="auth-back" to="/community">Back to community</RouterLink>
+      <RouterLink class="auth-back" to="/community"><ArrowLeft :size="13" aria-hidden="true" />Back to community</RouterLink>
     </section>
   </main>
 </template>
@@ -181,6 +183,7 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -.5px; }
 .auth-divider { display: flex; align-items: center; gap: 10px; margin: 20px 0; color: #747686; font-size: 9px; }
 .auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: #2b2c37; content: ""; }
 .auth-form label { display: grid; gap: 7px; color: #c9cad3; font-size: 10px; font-weight: 600; }
+.auth-field-label { display: inline-flex; align-items: center; gap: 6px; }
 .auth-form input {
   width: 100%;
   height: 39px;
@@ -192,7 +195,7 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -.5px; }
   font: inherit;
 }
 .auth-form input:focus { border-color: #9c83e7; outline: 2px solid #9c83e733; }
-.auth-error { margin: 2px 0 0; color: #ff9a9a; font-size: 10px; line-height: 1.5; }
+.auth-error { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 0; color: #ff9a9a; font-size: 10px; line-height: 1.5; }
 .auth-submit { margin-top: 3px; border-color: #9c83e7; background: #a78bfa; color: #14121b; }
 .auth-submit:hover:not(:disabled) { background: #b9a5ff; }
 .auth-switch { margin: 20px 0 0; color: #9a9baa; font-size: 10px; text-align: center; }
@@ -200,7 +203,7 @@ h1 { margin: 0; font-size: 24px; letter-spacing: -.5px; }
 .auth-legal { display: flex; justify-content: center; gap: 16px; margin-top: 15px; font-size: 10px; }
 .auth-legal a { color: #9a9baa; text-decoration: none; }
 .auth-legal a:hover { color: #e2d9ff; }
-.auth-back { display: block; margin-top: 21px; color: #727584; font-size: 10px; text-align: center; text-decoration: none; }
+.auth-back { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 21px; color: #727584; font-size: 10px; text-align: center; text-decoration: none; }
 .auth-switch a:hover, .auth-back:hover { color: #e2d9ff; }
 
 @media (max-width: 460px) {
