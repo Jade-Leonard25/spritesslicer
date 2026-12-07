@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { Bell, ChevronDown, Heart, LogOut, MessageCircle, RefreshCw, UserRound, X } from "@lucide/vue";
 import { useRoute, useRouter } from "vue-router";
 import Button from "../components/ui/Button.vue";
+import Dialog from "../components/ui/Dialog.vue";
 import LinkifiedText from "../components/community/LinkifiedText.vue";
 import ReplyThread from "../components/community/ReplyThread.vue";
 import {
@@ -41,6 +42,11 @@ const reportPost = ref(null);
 const reportReason = ref("spam");
 const reportDetails = ref("");
 const reportingPost = ref(false);
+const addPostOpen = ref(false);
+const addPostType = ref("question");
+const addPostComplaint = ref("");
+const addingPost = ref(false);
+const addPostError = ref("");
 const unreadNotificationCount = ref(0);
 const portalRoot = ref(null);
 const canInteract = computed(() => Boolean(user.value && getDashboardAccessToken()));
@@ -309,6 +315,90 @@ function closeReportDialog() {
   reportReason.value = "spam";
   reportDetails.value = "";
   reportingPost.value = false;
+}
+
+function openAddPostDialog() {
+  if (!canInteract.value) {
+    signIn();
+    return;
+  }
+  addPostType.value = "question";
+  addPostComplaint.value = "";
+  addPostError.value = "";
+  addPostOpen.value = true;
+}
+
+function closeAddPostDialog() {
+  if (addingPost.value) return;
+  addPostOpen.value = false;
+  addPostError.value = "";
+}
+
+async function submitCommunityPost() {
+  if (addingPost.value || !addPostComplaint.value.trim()) return;
+  const token = getDashboardAccessToken();
+  if (!token) {
+    signIn();
+    return;
+  }
+
+  addingPost.value = true;
+  addPostError.value = "";
+  try {
+    const response = await fetch(`${apiUrl}/feedback`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      cache: "no-store",
+      body: JSON.stringify({
+        problem_type: addPostType.value,
+        complaint: addPostComplaint.value.trim(),
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        typeof result?.error === "string"
+          ? result.error
+          : `Could not publish your post (${response.status}).`,
+      );
+    }
+    if (typeof result?.id !== "string") {
+      throw new Error("The server did not return the new post ID.");
+    }
+
+    const createdPost = {
+      id: result.id,
+      username: user.value.name,
+      problem_type: addPostType.value,
+      complaint: addPostComplaint.value.trim(),
+      created_at: new Date().toISOString(),
+      likes: 0,
+      replies: 0,
+      liked_by_me: false,
+      not_interested_by_me: false,
+    };
+    posts.value.unshift(createdPost);
+    activeFilter.value = "all";
+    addPostOpen.value = false;
+    addPostComplaint.value = "";
+    sessionNotice.value = "Your post has been published.";
+    await router.push({ name: "community", query: { post: result.id } });
+    await nextTick();
+    document.getElementById(`post-${result.id}`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  } catch (submitError) {
+    addPostError.value = submitError instanceof Error
+      ? submitError.message
+      : "Could not publish your post.";
+  } finally {
+    addingPost.value = false;
+  }
 }
 
 async function submitPostReport() {
@@ -728,7 +818,9 @@ function typeLabel(value) {
           <h1>Community support</h1>
           <p>Share problems and ideas, like posts, and help each other find answers.</p>
         </div>
-        <RouterLink class="new-report" to="/feedback">＋ New report</RouterLink>
+        <Button class="new-report" variant="primary" type="button" @click="openAddPostDialog">
+          ＋ Add post
+        </Button>
       </div>
 
       <p v-if="sessionNotice" class="session-notice">{{ sessionNotice }}</p>
@@ -868,6 +960,64 @@ function typeLabel(value) {
         </aside>
       </div>
     </section>
+
+    <Dialog
+      :open="addPostOpen"
+      label="Add a community post"
+      size="sm"
+      backdrop-class="community-add-backdrop"
+      panel-class="community-add-dialog"
+      @close="closeAddPostDialog"
+    >
+      <header class="add-post-header">
+        <div>
+          <p class="eyebrow">FRAMESLICE COMMUNITY</p>
+          <h2>Create a post</h2>
+        </div>
+        <button
+          type="button"
+          class="report-modal-close"
+          aria-label="Close dialog"
+          :disabled="addingPost"
+          @click="closeAddPostDialog"
+        >×</button>
+      </header>
+      <form class="add-post-form" @submit.prevent="submitCommunityPost">
+        <label>
+          Post type
+          <select v-model="addPostType" required>
+            <option value="bug">Bug or error</option>
+            <option value="crash">App crash</option>
+            <option value="account">Account issue</option>
+            <option value="question">Question</option>
+            <option value="idea">Idea or suggestion</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label>
+          Your post
+          <textarea
+            v-model="addPostComplaint"
+            maxlength="2000"
+            rows="6"
+            placeholder="Share a question, problem, or idea with the community."
+            required
+          ></textarea>
+        </label>
+        <p v-if="addPostError" class="add-post-error" role="alert">{{ addPostError }}</p>
+        <div class="report-modal-actions">
+          <button
+            type="button"
+            class="report-cancel"
+            :disabled="addingPost"
+            @click="closeAddPostDialog"
+          >Cancel</button>
+          <Button variant="primary" type="submit" :disabled="addingPost || !addPostComplaint.trim()">
+            {{ addingPost ? "Publishing…" : "Publish post" }}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
 
     <div v-if="reportPost" class="report-modal-backdrop" role="presentation" @mousedown.self="closeReportDialog">
       <section class="report-modal" role="dialog" aria-modal="true" aria-labelledby="report-post-title">
@@ -1022,6 +1172,8 @@ function typeLabel(value) {
 
 h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .community-heading p:not(.eyebrow) { margin: 7px 0 0; color: #aaaab7; }
+.community-heading :deep(.new-report) { border-color: #9c83e7; background: #b7a0ff; color: #14121b; font-weight: 650; }
+.community-heading :deep(.new-report:hover) { background: #c4b4ff; }
 .new-report, .signin-button {
   display: inline-flex;
   min-height: 34px;
@@ -1100,6 +1252,19 @@ h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; }
 .report-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .report-cancel { min-height: 34px; padding: 0 12px; border: 1px solid #393a46; border-radius: 7px; background: transparent; color: #c6c4d0; cursor: pointer; }
 .report-cancel:hover { background: #292a35; color: #fff; }
+.report-cancel:disabled { cursor: wait; opacity: .6; }
+.add-post-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.add-post-header .eyebrow { margin-bottom: 5px; }
+.add-post-header h2 { margin: 0; font-size: 20px; }
+.add-post-form { display: grid; gap: 14px; overflow-y: auto; }
+.add-post-form label { display: grid; gap: 6px; color: #cfcdd8; font-size: 11px; }
+.add-post-form select, .add-post-form textarea { width: 100%; box-sizing: border-box; border: 1px solid #3a3b47; border-radius: 7px; background: #121319; color: #f3f2f7; font: inherit; }
+.add-post-form select { height: 38px; padding: 0 9px; }
+.add-post-form textarea { min-height: 120px; resize: vertical; padding: 9px; }
+.add-post-form select:focus, .add-post-form textarea:focus { border-color: #9f85ec; outline: none; }
+.add-post-error { margin: 0; color: #ff9a91; font-size: 12px; }
+:deep(.community-add-dialog) { width: min(480px, calc(100vw - 32px)); height: auto; max-height: calc(100vh - 32px); padding: 18px; gap: 16px; }
+:deep(.community-add-backdrop) { z-index: 110; padding: 16px; }
 
 .community-sidebar { position: sticky; top: 20px; display: grid; gap: 12px; }
 .sidebar-card { padding: 17px; border: 1px solid #30313b; border-radius: 12px; background: linear-gradient(145deg, #1d1b27, #191a22 70%); }
