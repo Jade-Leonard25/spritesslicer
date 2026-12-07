@@ -1,43 +1,111 @@
-import { Application, Assets, Graphics, Sprite, Texture } from "pixi.js";
+import { Application, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
 import { Camera } from "../Camera";
 import { Scene } from "../Scene";
+import { getSpriteFrameRect, type SpriteFrameSettings } from "../spriteFrames";
 
 const WORLD_WIDTH = 3200;
 const WORLD_HEIGHT = 2400;
 
+async function loadPixiTexture(imageUrl: string): Promise<Texture> {
+  const image = new Image();
+  image.src = imageUrl;
+  try {
+    await image.decode();
+  } catch {
+    throw new Error("The imported image could not be decoded.");
+  }
+  if (!image.naturalWidth || !image.naturalHeight) {
+    throw new Error("The imported image has no drawable pixels.");
+  }
+  const texture = Texture.from(image, true);
+  if (texture.destroyed || !texture.source) {
+    texture.destroy(true);
+    throw new Error("The imported image did not produce a usable PixiJS texture.");
+  }
+  return texture;
+}
+
 export class EmptyEditorScene extends Scene {
   private readonly grid = new Graphics();
-  private readonly imageSprites = new Map<string, { sprite: Sprite; url: string }>();
+  private readonly nodeContainers = new Map<string, Container>();
+  private readonly editorMarkers = new Map<string, Graphics>();
+  private readonly imageSprites = new Map<
+    string,
+    {
+      sprite: Sprite;
+      url: string;
+      texture: Texture;
+      frameTexture: Texture | null;
+      columns: number;
+      rows: number;
+      frame: number;
+      marginLeft: number;
+      marginTop: number;
+      marginRight: number;
+      marginBottom: number;
+      spacingX: number;
+      spacingY: number;
+      animationPlaying: boolean;
+      animationFps: number;
+      animationElapsed: number;
+    }
+  >();
   private camera: Camera | null = null;
   private gridSize = 32;
+  private draggedSpriteId: string | null = null;
+  private dragOffset = { x: 0, y: 0 };
 
-  public constructor(private readonly onZoomChange?: (zoom: number) => void) {
+  public constructor(
+    private readonly onZoomChange?: (zoom: number) => void,
+    private readonly onNodeSelect?: (id: string) => void,
+    private readonly onNodeMove?: (id: string, x: number, y: number) => void,
+  ) {
     super();
   }
 
   protected override onInit(app: Application): void {
     this.groundLayer.addChild(
-      new Graphics().rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT).fill(0x4c4c4c),
+      new Graphics()
+        .rect(-WORLD_WIDTH / 2, -WORLD_HEIGHT / 2, WORLD_WIDTH, WORLD_HEIGHT)
+        .fill(0x4c4c4c),
     );
     this.tileLayer.addChild(this.grid);
     this.effectsLayer.addChild(
       new Graphics()
-        .moveTo(0, WORLD_HEIGHT / 2)
-        .lineTo(WORLD_WIDTH, WORLD_HEIGHT / 2)
+        .moveTo(-WORLD_WIDTH / 2, 0)
+        .lineTo(WORLD_WIDTH / 2, 0)
         .stroke({ color: 0xc65353, alpha: 0.9, width: 1 })
-        .moveTo(WORLD_WIDTH / 2, 0)
-        .lineTo(WORLD_WIDTH / 2, WORLD_HEIGHT)
+        .moveTo(0, -WORLD_HEIGHT / 2)
+        .lineTo(0, WORLD_HEIGHT / 2)
         .stroke({ color: 0x6ab278, alpha: 0.9, width: 1 }),
     );
     this.drawGrid();
 
     this.camera = new Camera(app, this.worldContainer, this.onZoomChange);
-    this.camera.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    this.camera.setPosition(WORLD_WIDTH / 2, WORLD_HEIGHT / 2);
+    this.camera.setBounds(-WORLD_WIDTH / 2, -WORLD_HEIGHT / 2, WORLD_WIDTH, WORLD_HEIGHT);
+    this.camera.setPosition(0, 0);
   }
 
   public override update(dt: number): void {
     this.camera?.update(dt);
+    for (const [id, image] of this.imageSprites) {
+      if (!image.animationPlaying) continue;
+      image.animationElapsed += dt;
+      const frameDuration = 1 / image.animationFps;
+      if (image.animationElapsed < frameDuration) continue;
+      image.animationElapsed %= frameDuration;
+      this.setImageFrame(id, {
+        columns: image.columns,
+        rows: image.rows,
+        frame: (image.frame + 1) % (image.columns * image.rows),
+        marginLeft: image.marginLeft,
+        marginTop: image.marginTop,
+        marginRight: image.marginRight,
+        marginBottom: image.marginBottom,
+        spacingX: image.spacingX,
+        spacingY: image.spacingY,
+      });
+    }
   }
 
   public setGridVisible(visible: boolean): void {
@@ -62,62 +130,286 @@ export class EmptyEditorScene extends Scene {
     this.camera?.setZoom(zoom);
   }
 
+  public screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
+    if (!this.camera) throw new Error("The 2D camera is not ready.");
+    return this.camera.screenToWorldClient(clientX, clientY);
+  }
+
+  public worldToNodeLocal(
+    id: string,
+    worldX: number,
+    worldY: number,
+  ): { x: number; y: number } {
+    const node = this.nodeContainers.get(id);
+    if (!node || node.destroyed) throw new Error("The target node is no longer in the scene.");
+    return node.toLocal({ x: worldX, y: worldY }, this.worldContainer);
+  }
+
+  public addEditorNode(
+    id: string,
+    type: string,
+    x: number,
+    y: number,
+    parentId: string | null,
+  ): void {
+    if (this.nodeContainers.has(id)) return;
+    const parent = parentId ? this.nodeContainers.get(parentId) : null;
+    if (parentId && !parent) {
+      throw new Error("The parent node must be added to the 2D scene first.");
+    }
+    const node = new Container();
+    node.position.set(x, y);
+    node.hitArea = new Rectangle(-12, -12, 24, 24);
+    (parent ?? this.entityLayer).addChild(node);
+    this.nodeContainers.set(id, node);
+    const marker = new Graphics();
+    const tint = type === "Camera2D" ? 0x78b8ff : type.includes("Body") ? 0xf0a875 : 0xb9a2ff;
+    if (type === "Camera2D") {
+      marker.circle(0, 0, 10).stroke({ color: tint, width: 2 });
+      marker.moveTo(-5, 0).lineTo(5, 0).moveTo(0, -5).lineTo(0, 5).stroke({ color: tint, width: 1.5 });
+    } else if (type.includes("Shape") || type.includes("Rect") || type.includes("Body")) {
+      marker.rect(-8, -8, 16, 16).stroke({ color: tint, width: 2 });
+    } else {
+      marker.moveTo(0, -10).lineTo(10, 0).lineTo(0, 10).lineTo(-10, 0).closePath();
+      marker.stroke({ color: tint, width: 2 });
+    }
+    node.addChild(marker);
+    this.bindNodeInteraction(id, node);
+    this.editorMarkers.set(id, marker);
+  }
+
   public async addImageAsset(
     id: string,
     imageUrl: string,
-    x: number,
-    y: number,
   ): Promise<void> {
+    const texture = await loadPixiTexture(imageUrl);
     const existing = this.imageSprites.get(id);
+    const container = this.nodeContainers.get(id);
+    if (!container || container.destroyed) {
+      texture.destroy(true);
+      throw new Error("The sprite node is no longer available in the 2D scene.");
+    }
     if (existing) {
-      URL.revokeObjectURL(imageUrl);
-      existing.sprite.position.set(x, y);
+      const previousUrl = existing.url;
+      const previousTexture = existing.texture;
+      const replacement = new Sprite(texture);
+      replacement.anchor.set(0.5);
+      replacement.eventMode = "static";
+      replacement.position.set(0, 0);
+      container.addChild(replacement);
+      existing.sprite.removeFromParent();
+      if (!existing.sprite.destroyed) {
+        existing.sprite.destroy({ texture: false, textureSource: false });
+      }
+      existing.frameTexture?.destroy(false);
+      existing.frameTexture = null;
+      existing.texture = texture;
+      existing.url = imageUrl;
+      existing.columns = 1;
+      existing.rows = 1;
+      existing.frame = 0;
+      existing.sprite = replacement;
+      container.hitArea = null;
+      if (!previousTexture.destroyed) previousTexture.destroy(true);
+      URL.revokeObjectURL(previousUrl);
       return;
     }
 
-    const texture = await Assets.load<Texture>(imageUrl);
+    const marker = this.editorMarkers.get(id);
+    if (marker) {
+      marker.removeFromParent();
+      marker.destroy();
+      this.editorMarkers.delete(id);
+    }
     const sprite = new Sprite(texture);
     sprite.anchor.set(0.5);
-    sprite.position.set(x, y);
     sprite.eventMode = "static";
-    this.entityLayer.addChild(sprite);
-    this.imageSprites.set(id, { sprite, url: imageUrl });
+    sprite.position.set(0, 0);
+    container.hitArea = null;
+    container.addChild(sprite);
+    this.imageSprites.set(id, {
+      sprite,
+      url: imageUrl,
+      texture,
+      frameTexture: null,
+      columns: 1,
+      rows: 1,
+      frame: 0,
+      marginLeft: 0,
+      marginTop: 0,
+      marginRight: 0,
+      marginBottom: 0,
+      spacingX: 0,
+      spacingY: 0,
+      animationPlaying: false,
+      animationFps: 8,
+      animationElapsed: 0,
+    });
   }
 
-  public setImageTransform(
+  public setImageFrame(
+    id: string,
+    settings: SpriteFrameSettings,
+  ): void {
+    const image = this.imageSprites.get(id);
+    if (!image) return;
+    const { columns, rows, frame } = settings;
+    const rect = getSpriteFrameRect(image.texture.width, image.texture.height, settings);
+
+    image.frameTexture?.destroy(false);
+    image.frameTexture = null;
+    image.columns = columns;
+    image.rows = rows;
+    image.frame = frame;
+    image.marginLeft = settings.marginLeft ?? 0;
+    image.marginTop = settings.marginTop ?? 0;
+    image.marginRight = settings.marginRight ?? 0;
+    image.marginBottom = settings.marginBottom ?? 0;
+    image.spacingX = settings.spacingX ?? 0;
+    image.spacingY = settings.spacingY ?? 0;
+    image.animationElapsed = 0;
+    if (
+      columns === 1 &&
+      rows === 1 &&
+      image.marginLeft === 0 &&
+      image.marginTop === 0 &&
+      image.marginRight === 0 &&
+      image.marginBottom === 0
+    ) {
+      image.sprite.texture = image.texture;
+      return;
+    }
+
+    image.frameTexture = new Texture({
+      source: image.texture.source,
+      frame: new Rectangle(rect.x, rect.y, rect.width, rect.height),
+    });
+    image.sprite.texture = image.frameTexture;
+  }
+
+  public setImageAnimation(
+    id: string,
+    settings: { playing: boolean; fps: number },
+  ): void {
+    const image = this.imageSprites.get(id);
+    if (!image) return;
+    if (!Number.isFinite(settings.fps) || settings.fps < 1 || settings.fps > 60) {
+      throw new Error("Sprite animation FPS must be between 1 and 60.");
+    }
+    image.animationPlaying = settings.playing;
+    image.animationFps = settings.fps;
+    image.animationElapsed = 0;
+  }
+
+  public setNodeTransform(
     id: string,
     transform: { x?: number; y?: number; rotation?: number; scale?: number },
   ): void {
-    const sprite = this.imageSprites.get(id)?.sprite;
-    if (!sprite) return;
-    if (transform.x !== undefined) sprite.x = transform.x;
-    if (transform.y !== undefined) sprite.y = transform.y;
-    if (transform.rotation !== undefined) sprite.rotation = (transform.rotation * Math.PI) / 180;
-    if (transform.scale !== undefined) sprite.scale.set(transform.scale);
+    const node = this.nodeContainers.get(id);
+    if (!node) return;
+    if (transform.x !== undefined) node.x = transform.x;
+    if (transform.y !== undefined) node.y = transform.y;
+    if (transform.rotation !== undefined) node.rotation = (transform.rotation * Math.PI) / 180;
+    if (transform.scale !== undefined) node.scale.set(transform.scale);
+  }
+
+  public setNodeVisible(id: string, visible: boolean): void {
+    const node = this.nodeContainers.get(id);
+    if (node) node.visible = visible;
+  }
+
+  public clearImageAsset(id: string): void {
+    const image = this.imageSprites.get(id);
+    if (!image) return;
+    this.imageSprites.delete(id);
+    if (this.draggedSpriteId === id) this.draggedSpriteId = null;
+    image.frameTexture?.destroy(false);
+    image.sprite.removeFromParent();
+    if (!image.sprite.destroyed) {
+      image.sprite.destroy({ texture: false, textureSource: false });
+    }
+    if (!image.texture.destroyed) image.texture.destroy(true);
+    URL.revokeObjectURL(image.url);
+
+    const node = this.nodeContainers.get(id);
+    if (!node || node.destroyed) return;
+    const marker = new Graphics()
+      .moveTo(0, -10)
+      .lineTo(10, 0)
+      .lineTo(0, 10)
+      .lineTo(-10, 0)
+      .closePath()
+      .stroke({ color: 0xb9a2ff, width: 2 });
+    node.hitArea = new Rectangle(-12, -12, 24, 24);
+    node.addChild(marker);
+    this.editorMarkers.set(id, marker);
+  }
+
+  public reparentEditorNode(id: string, parentId: string): void {
+    const node = this.nodeContainers.get(id);
+    const parent = this.nodeContainers.get(parentId);
+    if (!node || !parent || node.destroyed || parent.destroyed) {
+      throw new Error("Both nodes must exist in the 2D scene before reparenting.");
+    }
+    let ancestor: Container | null = parent;
+    while (ancestor) {
+      if (ancestor === node) throw new Error("A node cannot be moved under itself or one of its children.");
+      ancestor = ancestor.parent;
+    }
+
+    const worldPosition = node.getGlobalPosition();
+    parent.addChild(node);
+    node.position.copyFrom(parent.toLocal(worldPosition));
+  }
+
+  public removeEditorNode(id: string): void {
+    const image = this.imageSprites.get(id);
+    this.draggedSpriteId = this.draggedSpriteId === id ? null : this.draggedSpriteId;
+    if (image) {
+      this.imageSprites.delete(id);
+      image.frameTexture?.destroy(false);
+      image.sprite.removeFromParent();
+      if (!image.sprite.destroyed) {
+        image.sprite.destroy({ texture: false, textureSource: false });
+      }
+      if (!image.texture.destroyed) image.texture.destroy(true);
+      URL.revokeObjectURL(image.url);
+    }
+    const node = this.nodeContainers.get(id);
+    node?.removeFromParent();
+    node?.destroy({ children: true, texture: false, textureSource: false });
+    this.nodeContainers.delete(id);
+    this.editorMarkers.delete(id);
+  }
+
+  public async clearEditorNodes(): Promise<void> {
+    await this.clearImageAssets();
+    const nodes = new Set(this.nodeContainers.values());
+    const roots = [...nodes].filter((node) => !nodes.has(node.parent as Container));
+    for (const node of roots) {
+      node.removeFromParent();
+      node.destroy({ children: true, texture: false, textureSource: false });
+    }
+    this.nodeContainers.clear();
+    this.editorMarkers.clear();
   }
 
   public async clearImageAssets(): Promise<void> {
     const loadedAssets = [...this.imageSprites.values()];
     this.imageSprites.clear();
-    const errors: unknown[] = [];
-    for (const { sprite, url } of loadedAssets) {
+    for (const { sprite, url, texture, frameTexture } of loadedAssets) {
+      frameTexture?.destroy(false);
       sprite.removeFromParent();
-      sprite.destroy({ texture: false, textureSource: false });
-      try {
-        await Assets.unload(url);
-      } catch (error) {
-        errors.push(error);
-      } finally {
-        URL.revokeObjectURL(url);
+      if (!sprite.destroyed) {
+        sprite.destroy({ texture: false, textureSource: false });
       }
-    }
-    if (errors.length) {
-      throw new AggregateError(errors, "One or more imported image textures could not be unloaded.");
+      if (!texture.destroyed) texture.destroy(true);
+      URL.revokeObjectURL(url);
     }
   }
 
   protected override onDestroy(): void {
-    void this.clearImageAssets().catch((error: unknown) => {
+    void this.clearEditorNodes().catch((error: unknown) => {
       console.error("Could not release imported scene textures:", error);
     });
     this.camera?.destroy();
@@ -126,21 +418,52 @@ export class EmptyEditorScene extends Scene {
 
   private drawGrid(): void {
     this.grid.clear();
-    for (let x = WORLD_WIDTH / 2; x <= WORLD_WIDTH; x += this.gridSize) {
-      this.grid.moveTo(x, 0).lineTo(x, WORLD_HEIGHT);
-      if (x !== WORLD_WIDTH / 2) {
-        this.grid.moveTo(WORLD_WIDTH - x, 0).lineTo(WORLD_WIDTH - x, WORLD_HEIGHT);
+    const halfWidth = WORLD_WIDTH / 2;
+    const halfHeight = WORLD_HEIGHT / 2;
+    for (let x = 0; x <= halfWidth; x += this.gridSize) {
+      this.grid.moveTo(x, -halfHeight).lineTo(x, halfHeight);
+      if (x !== 0) {
+        this.grid.moveTo(-x, -halfHeight).lineTo(-x, halfHeight);
       }
     }
-    for (let y = WORLD_HEIGHT / 2; y <= WORLD_HEIGHT; y += this.gridSize) {
-      this.grid.moveTo(0, y).lineTo(WORLD_WIDTH, y);
-      if (y !== WORLD_HEIGHT / 2) {
-        this.grid.moveTo(0, WORLD_HEIGHT - y).lineTo(WORLD_WIDTH, WORLD_HEIGHT - y);
+    for (let y = 0; y <= halfHeight; y += this.gridSize) {
+      this.grid.moveTo(-halfWidth, y).lineTo(halfWidth, y);
+      if (y !== 0) {
+        this.grid.moveTo(-halfWidth, -y).lineTo(halfWidth, -y);
       }
     }
     this.grid.stroke({ color: 0x343642, alpha: 0.62, width: 1 });
     this.grid
-      .rect(0, 0, WORLD_WIDTH, WORLD_HEIGHT)
+      .rect(-halfWidth, -halfHeight, WORLD_WIDTH, WORLD_HEIGHT)
       .stroke({ color: 0x77798b, alpha: 0.75, width: 2 });
+  }
+
+  private bindNodeInteraction(id: string, node: Container): void {
+    node.eventMode = "static";
+    node.cursor = "grab";
+    node.on("pointerdown", (event) => {
+      const pointer = node.parent?.toLocal(event.global);
+      if (!pointer) return;
+      this.draggedSpriteId = id;
+      this.dragOffset = { x: node.x - pointer.x, y: node.y - pointer.y };
+      node.cursor = "grabbing";
+      this.onNodeSelect?.(id);
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    node.on("globalpointermove", (event) => {
+      if (this.draggedSpriteId !== id) return;
+      const pointer = node.parent?.toLocal(event.global);
+      if (!pointer) return;
+      node.position.set(pointer.x + this.dragOffset.x, pointer.y + this.dragOffset.y);
+      this.onNodeMove?.(id, node.x, node.y);
+    });
+    const finishDrag = () => {
+      if (this.draggedSpriteId !== id) return;
+      this.draggedSpriteId = null;
+      node.cursor = "grab";
+    };
+    node.on("pointerup", finishDrag);
+    node.on("pointerupoutside", finishDrag);
   }
 }

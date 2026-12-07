@@ -1,13 +1,16 @@
 import { defineComponent, h } from "vue";
 
-export function createNodeComponent(type) {
-  return defineComponent({
+const commonNodeMethods = ["addChild", "getParent", "getPath", "duplicate", "queueFree"];
+
+export function createNodeComponent(type, options = {}) {
+  const { methods = [], properties = [], ...metadata } = options;
+  const component = defineComponent({
     name: `${type}SceneNode`,
     props: {
       node: { type: Object, required: true },
       selected: { type: Boolean, default: false },
     },
-    emits: ["select"],
+    emits: ["select", "contextmenu"],
     setup(props, { emit }) {
       return () =>
         h(
@@ -19,6 +22,11 @@ export function createNodeComponent(type) {
             role: "treeitem",
             "aria-selected": props.selected,
             onClick: () => emit("select", props.node.id),
+            onContextmenu: (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              emit("contextmenu", props.node.id, event);
+            },
           },
           [
             h("span", { class: "tree-branch" }, props.node.depth ? "↳" : "◇"),
@@ -32,4 +40,13 @@ export function createNodeComponent(type) {
         );
     },
   });
+
+  component.nodeDefinition = {
+    type,
+    baseType: "Node2D",
+    ...metadata,
+    methods: [...new Set([...commonNodeMethods, ...methods])],
+    properties: [...new Set(["name", "position", "rotation", "scale", "visible", ...properties])],
+  };
+  return component;
 }

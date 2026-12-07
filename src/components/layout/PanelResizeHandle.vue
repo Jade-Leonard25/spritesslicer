@@ -3,24 +3,35 @@ import { onUnmounted, ref } from "vue";
 import { GripVertical } from "@lucide/vue";
 
 const props = defineProps({
-  width: { type: Number, required: true },
+  width: { type: Number, default: 0 },
+  height: { type: Number, default: 0 },
   min: { type: Number, required: true },
   max: { type: Number, required: true },
   side: { type: String, required: true },
+  orientation: { type: String, default: "vertical" },
   label: { type: String, required: true },
 });
 
-const emit = defineEmits(["update:width"]);
+const emit = defineEmits(["update:width", "update:height"]);
 const drag = ref(null);
 
-function resizeTo(width) {
-  emit("update:width", Math.max(props.min, Math.min(props.max, width)));
+function currentSize() {
+  return props.orientation === "horizontal" ? props.height : props.width;
+}
+
+function resizeTo(size) {
+  const value = Math.max(props.min, Math.min(props.max, size));
+  emit(props.orientation === "horizontal" ? "update:height" : "update:width", value);
 }
 
 function startResize(event) {
   if (event.button !== 0) return;
   event.preventDefault();
-  drag.value = { pointerId: event.pointerId, startX: event.clientX, startWidth: props.width };
+  drag.value = {
+    pointerId: event.pointerId,
+    startPosition: props.orientation === "horizontal" ? event.clientY : event.clientX,
+    startSize: currentSize(),
+  };
   window.addEventListener("pointermove", moveResize);
   window.addEventListener("pointerup", endResize);
   window.addEventListener("pointercancel", endResize);
@@ -28,8 +39,12 @@ function startResize(event) {
 
 function moveResize(event) {
   if (!drag.value || drag.value.pointerId !== event.pointerId) return;
-  const direction = props.side === "left" ? 1 : -1;
-  resizeTo(drag.value.startWidth + (event.clientX - drag.value.startX) * direction);
+  const position = props.orientation === "horizontal" ? event.clientY : event.clientX;
+  const direction =
+    props.orientation === "horizontal"
+      ? props.side === "top" ? 1 : -1
+      : props.side === "left" ? 1 : -1;
+  resizeTo(drag.value.startSize + (position - drag.value.startPosition) * direction);
 }
 
 function endResize(event) {
@@ -41,10 +56,17 @@ function endResize(event) {
 }
 
 function resizeWithKeyboard(event) {
-  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const keys =
+    props.orientation === "horizontal"
+      ? ["ArrowUp", "ArrowDown"]
+      : ["ArrowLeft", "ArrowRight"];
+  if (!keys.includes(event.key)) return;
   event.preventDefault();
-  const direction = props.side === "left" ? 1 : -1;
-  resizeTo(props.width + (event.key === "ArrowRight" ? direction : -direction) * 10);
+  const increasingKey =
+    props.orientation === "horizontal"
+      ? props.side === "top" ? "ArrowDown" : "ArrowUp"
+      : props.side === "left" ? "ArrowRight" : "ArrowLeft";
+  resizeTo(currentSize() + (event.key === increasingKey ? 10 : -10));
 }
 
 onUnmounted(() => {
@@ -57,13 +79,13 @@ onUnmounted(() => {
 <template>
   <div
     class="panel-resize-handle"
-    :class="{ dragging: drag }"
+    :class="{ dragging: drag, horizontal: orientation === 'horizontal' }"
     role="separator"
-    aria-orientation="vertical"
+    :aria-orientation="orientation"
     :aria-label="`Resize ${label} panel`"
     :aria-valuemin="min"
     :aria-valuemax="max"
-    :aria-valuenow="width"
+    :aria-valuenow="currentSize()"
     title="Drag or use the arrow keys to resize"
     tabindex="0"
     @pointerdown="startResize"
@@ -100,5 +122,17 @@ onUnmounted(() => {
 .panel-resize-handle.dragging svg { opacity: 1; }
 .panel-resize-handle:focus-visible {
   outline: none;
+}
+
+.panel-resize-handle.horizontal {
+  width: 100%;
+  min-width: 0;
+  min-height: 8px;
+  height: 8px;
+  cursor: row-resize;
+}
+
+.panel-resize-handle.horizontal svg {
+  transform: rotate(90deg);
 }
 </style>

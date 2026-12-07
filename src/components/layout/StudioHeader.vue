@@ -5,25 +5,17 @@ import appIcon from "../../assets/icon.png";
 
 defineProps({
   workspace: { type: String, required: true },
-  workspaces: { type: Array, required: true },
   user: { type: Object, default: null },
 });
 
-const emit = defineEmits(["switch", "settings", "change-profile", "sign-out"]);
+const emit = defineEmits(["settings", "change-profile", "sign-out"]);
 const headerRoot = ref(null);
-const toolsOpen = ref(false);
 const accountOpen = ref(false);
 
 function closeMenusOnOutside(event) {
   if (!headerRoot.value?.contains(event.target)) {
-    toolsOpen.value = false;
     accountOpen.value = false;
   }
-}
-
-function selectWorkspace(workspace) {
-  toolsOpen.value = false;
-  emit("switch", workspace);
 }
 
 function selectAccountAction(action) {
@@ -42,40 +34,14 @@ onUnmounted(() => document.removeEventListener("pointerdown", closeMenusOnOutsid
       <span>FrameSlice</span>
     </RouterLink>
 
-    <nav class="studio-tool-nav" aria-label="Dashboard tools">
-      <button
-        type="button"
+    <nav class="studio-tool-nav" aria-label="Main workspace">
+      <span
         class="studio-nav-button"
         :class="{ active: workspace === 'game-engine' }"
-        @click="selectWorkspace('game-engine')"
       >
         <Gamepad2 :size="15" aria-hidden="true" />
         2D Game Engine
-      </button>
-      <div class="studio-dropdown">
-        <button
-          type="button"
-          class="studio-nav-button"
-          :class="{ active: workspace !== 'game-engine' }"
-          aria-haspopup="menu"
-          :aria-expanded="toolsOpen"
-          @click="toolsOpen = !toolsOpen"
-        >
-          Tools <ChevronDown :size="13" aria-hidden="true" />
-        </button>
-        <div v-if="toolsOpen" class="studio-dropdown-menu" role="menu" aria-label="More tools">
-          <button
-            v-for="tool in workspaces.filter((item) => item.id !== 'game-engine')"
-            :key="tool.id"
-            type="button"
-            role="menuitem"
-            :class="{ selected: workspace === tool.id }"
-            @click="selectWorkspace(tool.id)"
-          >
-            {{ tool.label }}
-          </button>
-        </div>
-      </div>
+      </span>
     </nav>
 
     <div class="studio-header-spacer"></div>
@@ -171,8 +137,10 @@ onUnmounted(() => document.removeEventListener("pointerdown", closeMenusOnOutsid
   color: #a7a9b5;
   font: inherit;
   text-decoration: none;
-  cursor: pointer;
 }
+
+.studio-nav-button { cursor: default; }
+.studio-community-link { cursor: pointer; }
 
 .studio-nav-button:hover,
 .studio-nav-button.active,

@@ -16,11 +16,6 @@ import {
 
 const workspacePaths = new Set([
   "/dashboard",
-  "/studio/slicer",
-  "/studio/sprite",
-  "/studio/animation",
-  "/studio/map",
-  "/studio/background",
   "/studio/game-engine",
 ]);
 
@@ -182,8 +177,8 @@ router.beforeEach(async (to) => {
 
   if (to.name === "auth-error") return true;
 
-  if (to.name === "studio" && !workspacePaths.has(to.path)) {
-    return { name: "studio", params: { workspace: "slicer" } };
+  if (to.name === "studio" && to.params.workspace !== "game-engine") {
+    return { name: "studio", params: { workspace: "game-engine" }, replace: true };
   }
   return true;
 });

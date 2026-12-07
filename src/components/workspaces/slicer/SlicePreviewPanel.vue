@@ -8,9 +8,11 @@ defineProps({
   excludedCount: { type: Number, default: 0 },
   page: { type: Number, required: true },
   pageCount: { type: Number, required: true },
+  embedded: { type: Boolean, default: false },
+  selectedFrame: { type: Number, default: -1 },
 });
 
-const emit = defineEmits(["change-page", "remove-background", "export-background", "toggle-animation"]);
+const emit = defineEmits(["change-page", "remove-background", "export-background", "toggle-animation", "select-frame"]);
 </script>
 
 <template>
@@ -27,10 +29,15 @@ const emit = defineEmits(["change-page", "remove-background", "export-background
       </div>
     </div>
     <div class="slice-list">
-      <div v-for="slice in slices" :key="slice.id" class="slice-card" :class="{ excluded: slice.excludedFromAnimation }">
+      <div v-for="slice in slices" :key="slice.id" class="slice-card" :class="{ excluded: slice.excludedFromAnimation, selected: embedded && selectedFrame === slice.frame }">
         <img :src="slice.processedSrc || slice.src" :alt="`Slice row ${slice.row + 1}, column ${slice.column + 1}`" />
         <small>R{{ slice.row + 1 }} · C{{ slice.column + 1 }}<span v-if="slice.processedSrc"> · Transparent</span></small>
         <div class="slice-actions">
+          <template v-if="embedded">
+            <Button class="btn compact" :class="{ selected: selectedFrame === slice.frame }" :aria-pressed="selectedFrame === slice.frame" @click="emit('select-frame', slice.frame)">Use frame {{ slice.frame }}</Button>
+            <Button class="btn compact" :class="{ selected: slice.excludedFromAnimation }" :aria-pressed="slice.excludedFromAnimation" @click="emit('toggle-animation', slice)"><Check v-if="slice.excludedFromAnimation" :size="13" aria-hidden="true" /><Film v-else :size="13" aria-hidden="true" />{{ slice.excludedFromAnimation ? "Include in animation" : "Exclude from animation" }}</Button>
+          </template>
+          <template v-else>
           <Button
             class="btn compact"
             :class="{ selected: slice.excludedFromAnimation }"
@@ -40,6 +47,7 @@ const emit = defineEmits(["change-page", "remove-background", "export-background
           ><Check v-if="slice.excludedFromAnimation" :size="13" aria-hidden="true" /><Film v-else :size="13" aria-hidden="true" />{{ slice.excludedFromAnimation ? "Keep in animation" : "Exclude from animation" }}</Button>
           <Button class="btn compact" title="Uses the current background-removal settings" @click="emit('remove-background', slice)"><Eraser :size="13" aria-hidden="true" />{{ slice.processedSrc ? "Reprocess BG" : "Remove BG" }}</Button>
           <Button v-if="slice.processedSrc" class="btn compact" @click="emit('export-background', slice)"><Download :size="13" aria-hidden="true" />Export PNG</Button>
+          </template>
         </div>
       </div>
       <p v-if="!slices.length" class="muted small-note">Open a sheet to preview its slices.</p>

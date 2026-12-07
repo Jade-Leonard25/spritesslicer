@@ -196,16 +196,14 @@ const {
 
 <template>
   <div v-if="!sessionReady" class="session-loading">Verifying dashboard session…</div>
-  <div v-else class="app-shell" @click.self="closeMenu">
+  <div v-else class="app-shell game-engine-shell" @click.self="closeMenu">
     <input ref="imagePicker" class="hidden-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" />
     <input ref="projectPicker" class="hidden-input" type="file" accept=".slc,application/json" />
     <input ref="mapPicker" class="hidden-input" type="file" accept=".slcmap,application/json" />
 
     <StudioHeader
-      :workspaces="workspaces"
       :workspace="workspace"
       :user="user"
-      @switch="switchWorkspace"
       @sign-out="signOut"
       @settings="showAppSettings"
       @change-profile="openProfileEditor"

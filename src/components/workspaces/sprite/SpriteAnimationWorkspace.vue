@@ -10,6 +10,7 @@ const props = defineProps({
   slices: { type: Array, required: true },
   sourceImage: { type: String, default: "" },
   sourceName: { type: String, default: "" },
+  embedded: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["open-slicer", "asset-export"]);
@@ -200,7 +201,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="sprite-animation">
+  <div class="sprite-animation" :class="{ embedded }">
     <header class="sprite-animation-toolbar">
       <div>
         <h2>Sprite Animator</h2>
@@ -215,7 +216,7 @@ onUnmounted(() => {
           <component :is="playing ? Pause : Play" :size="14" aria-hidden="true" />
           {{ playing ? "Pause" : "Play" }}
         </Button>
-        <Button variant="primary" :disabled="!frames.length" @click="exportSpritesheet"><Download :size="14" aria-hidden="true" />Export spritesheet</Button>
+        <Button v-if="!embedded" variant="primary" :disabled="!frames.length" @click="exportSpritesheet"><Download :size="14" aria-hidden="true" />Export spritesheet</Button>
       </div>
     </header>
 
@@ -298,12 +299,12 @@ onUnmounted(() => {
       <div class="empty-state">
         <span class="empty-icon">SA</span>
         <h2>{{ sourceImage ? "No frames selected" : "No sliced sprites yet" }}</h2>
-        <p>{{ sourceImage ? "All slices are excluded from this animation. Keep at least one slice in Image Slicer to animate it." : "Open a sprite sheet in Image Slicer and create slices. They’ll appear here as animation frames." }}</p>
+        <p>{{ sourceImage ? "All slices are excluded from this animation. Keep at least one slice in Sprite Sheet to animate it." : embedded ? "Select a sprite node with an imported image to create animation frames." : "Open a sprite sheet in Image Slicer and create slices. They’ll appear here as animation frames." }}</p>
         <div v-if="sourceImage" class="sprite-animation-empty-source">
           <img :src="sourceImage" :alt="sourceName || 'Imported sprite sheet'" />
           <span>{{ sourceName || "Imported sprite sheet" }}</span>
         </div>
-        <Button variant="primary" @click="emit('open-slicer')"><Film :size="14" aria-hidden="true" />Open Image Slicer</Button>
+        <Button v-if="!embedded" variant="primary" @click="emit('open-slicer')"><Film :size="14" aria-hidden="true" />Open Image Slicer</Button>
       </div>
     </div>
     <p v-if="exportError" class="error-text">{{ exportError }}</p>
@@ -363,6 +364,28 @@ onUnmounted(() => {
 .sprite-animation-empty { display: grid; min-height: 0; flex: 1; place-items: center; border: 1px solid var(--border); border-radius: 9px; background: #0b0c10; }
 .sprite-animation-empty-source { display: flex; max-width: min(100%, 320px); flex-direction: column; align-items: center; gap: 5px; margin: 0 auto 10px; color: var(--muted); font-size: 9px; }
 .sprite-animation-empty-source img { max-width: 100%; max-height: 180px; image-rendering: pixelated; object-fit: contain; }
+.sprite-animation.embedded { gap: 4px; }
+.sprite-animation.embedded .sprite-animation-toolbar { min-height: 28px; }
+.sprite-animation.embedded .sprite-animation-toolbar h2 { font-size: 11px; }
+.sprite-animation.embedded .sprite-animation-toolbar p { display: none; }
+.sprite-animation.embedded .sprite-animation-content { grid-template-columns: minmax(100px, 140px) minmax(0, 1fr); gap: 6px; }
+.sprite-animation.embedded .animation-sidebar-resizer,
+.sprite-animation.embedded .sprite-animation-source,
+.sprite-animation.embedded .sprite-animation-instructions { display: none; }
+.sprite-animation.embedded .sprite-animation-sidebar { display: flex; }
+.sprite-animation.embedded .sprite-animation-stage { gap: 4px; padding: 5px; border-radius: 6px; }
+.sprite-animation.embedded .sprite-animation-checker { width: min(100%, 96px); aspect-ratio: 1; }
+.sprite-animation.embedded .sprite-animation-caption { width: 100%; font-size: 8px; }
+.sprite-animation.embedded .sprite-animation-progress { width: 100%; }
+.sprite-animation.embedded .sprite-animation-timeline { gap: 4px; padding: 5px; }
+.sprite-animation.embedded .sprite-animation-timeline > header strong { font-size: 9px; }
+.sprite-animation.embedded .sprite-animation-timeline > header small { font-size: 8px; }
+.sprite-animation.embedded .sprite-animation-frames { display: flex; overflow: auto; }
+.sprite-animation.embedded .sprite-animation-frame { width: 64px; height: 66px; flex: 0 0 64px; }
+.sprite-animation.embedded .sprite-animation-frame img { width: 40px; height: 40px; }
+.sprite-animation.embedded .sprite-animation-empty { border: 0; }
+.sprite-animation.embedded .sprite-animation-empty h2 { font-size: 12px; }
+.sprite-animation.embedded .sprite-animation-empty p { font-size: 9px; }
 @media (max-width: 820px) {
   .sprite-animation-toolbar { align-items: flex-start; flex-direction: column; }
   .sprite-animation-actions { flex-wrap: wrap; }

@@ -5,6 +5,7 @@ import { Application } from "pixi.js";
 import { SceneManager } from "../engine/SceneManager";
 import { DemoGameScene } from "../engine/scenes/DemoGameScene";
 import { EmptyEditorScene } from "../engine/scenes/EmptyEditorScene";
+import type { SpriteFrameSettings } from "../engine/spriteFrames";
 
 const host = ref<HTMLDivElement | null>(null);
 const props = withDefaults(
@@ -29,7 +30,11 @@ const props = withDefaults(
 );
 const cameraMode = ref<"follow" | "free">(props.sceneType === "empty" ? "free" : "follow");
 const loadError = ref("");
-const emit = defineEmits<{ "update:zoom": [zoom: number] }>();
+const emit = defineEmits<{
+  "update:zoom": [zoom: number];
+  "node-select": [id: string];
+  "node-move": [position: { id: string; x: number; y: number }];
+}>();
 let application: Application | null = null;
 let manager: SceneManager | null = null;
 let demoScene: DemoGameScene | null = null;
@@ -51,17 +56,26 @@ function waitForEmptyScene(): Promise<EmptyEditorScene> {
 async function addImageAsset(
   id: string,
   blob: Blob,
-  x: number,
-  y: number,
 ): Promise<void> {
   const scene = await waitForEmptyScene();
   const imageUrl = URL.createObjectURL(blob);
   try {
-    await scene.addImageAsset(id, imageUrl, x, y);
+    await scene.addImageAsset(id, imageUrl);
   } catch (error) {
     URL.revokeObjectURL(imageUrl);
     throw error;
   }
+}
+
+async function addEditorNode(
+  id: string,
+  type: string,
+  x: number,
+  y: number,
+  parentId: string | null,
+): Promise<void> {
+  const scene = await waitForEmptyScene();
+  scene.addEditorNode(id, type, x, y, parentId);
 }
 
 async function clearImageAssets(): Promise<void> {
@@ -69,14 +83,77 @@ async function clearImageAssets(): Promise<void> {
   await scene.clearImageAssets();
 }
 
-function setImageTransform(
+async function clearEditorNodes(): Promise<void> {
+  const scene = await waitForEmptyScene();
+  await scene.clearEditorNodes();
+}
+
+function setNodeTransform(
   id: string,
   transform: { x?: number; y?: number; rotation?: number; scale?: number },
 ): void {
-  emptyScene?.setImageTransform(id, transform);
+  emptyScene?.setNodeTransform(id, transform);
 }
 
-defineExpose({ addImageAsset, clearImageAssets, setImageTransform });
+function setImageFrame(
+  id: string,
+  settings: SpriteFrameSettings,
+): void {
+  emptyScene?.setImageFrame(id, settings);
+}
+
+function setImageAnimation(
+  id: string,
+  settings: { playing: boolean; fps: number },
+): void {
+  emptyScene?.setImageAnimation(id, settings);
+}
+
+function setNodeVisible(id: string, visible: boolean): void {
+  emptyScene?.setNodeVisible(id, visible);
+}
+
+function clearImageAsset(id: string): void {
+  emptyScene?.clearImageAsset(id);
+}
+
+function removeEditorNode(id: string): void {
+  emptyScene?.removeEditorNode(id);
+}
+
+function reparentEditorNode(id: string, parentId: string): void {
+  emptyScene?.reparentEditorNode(id, parentId);
+}
+
+function screenToWorld(clientX: number, clientY: number): { x: number; y: number } {
+  if (!emptyScene) throw new Error("The 2D viewport is not ready.");
+  return emptyScene.screenToWorld(clientX, clientY);
+}
+
+function worldToNodeLocal(
+  id: string,
+  worldX: number,
+  worldY: number,
+): { x: number; y: number } {
+  if (!emptyScene) throw new Error("The 2D viewport is not ready.");
+  return emptyScene.worldToNodeLocal(id, worldX, worldY);
+}
+
+defineExpose({
+  addEditorNode,
+  addImageAsset,
+  clearImageAssets,
+  clearEditorNodes,
+  setNodeTransform,
+  setImageFrame,
+  setImageAnimation,
+  setNodeVisible,
+  clearImageAsset,
+  removeEditorNode,
+  reparentEditorNode,
+  screenToWorld,
+  worldToNodeLocal,
+});
 
 function setCameraMode(mode: "follow" | "free"): void {
   cameraMode.value = mode;
@@ -169,7 +246,11 @@ onMounted(async () => {
     const sceneManager = new SceneManager(app);
     const scene =
       props.sceneType === "empty"
-        ? new EmptyEditorScene((zoom) => emit("update:zoom", zoom))
+        ? new EmptyEditorScene(
+            (zoom) => emit("update:zoom", zoom),
+            (id) => emit("node-select", id),
+            (id, x, y) => emit("node-move", { id, x, y }),
+          )
         : new DemoGameScene();
     manager = sceneManager;
     if (scene instanceof DemoGameScene) {

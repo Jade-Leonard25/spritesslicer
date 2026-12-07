@@ -39,7 +39,7 @@ export class Camera {
   private destroyed = false;
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (!this.dragEnabled || event.button !== 0) return;
+    if (!this.dragEnabled || event.button !== 0 || event.defaultPrevented) return;
     this.dragging = true;
     this.activePointerId = event.pointerId;
     this.previousPointer = this.eventPosition(event);
@@ -199,6 +199,11 @@ export class Camera {
     };
   }
 
+  public screenToWorldClient(clientX: number, clientY: number): Point {
+    const position = this.clientToScreen(clientX, clientY);
+    return this.screenToWorld(position.x, position.y);
+  }
+
   public worldToScreen(x: number, y: number): Point {
     return {
       x: (x - this.center.x) * this.zoom + this.screenWidth / 2,
@@ -227,12 +232,16 @@ export class Camera {
   }
 
   private eventPosition(event: MouseEvent): Point {
+    return this.clientToScreen(event.clientX, event.clientY);
+  }
+
+  private clientToScreen(clientX: number, clientY: number): Point {
     const rect = this.app.canvas.getBoundingClientRect();
     const scaleX = rect.width ? this.screenWidth / rect.width : 1;
     const scaleY = rect.height ? this.screenHeight / rect.height : 1;
     return {
-      x: (event.clientX - rect.left) * scaleX,
-      y: (event.clientY - rect.top) * scaleY,
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
     };
   }
 

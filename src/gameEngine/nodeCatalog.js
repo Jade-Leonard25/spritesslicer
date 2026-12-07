@@ -113,6 +113,14 @@ export const NODE_CATALOG = definitions.map(([type, category]) => ({
   type,
   category,
   component: nodeComponents[type],
+  definition: {
+    ...nodeComponents[type]?.nodeDefinition,
+    category,
+  },
 }));
+
+export const NODE_DEFINITIONS = Object.fromEntries(
+  NODE_CATALOG.map(({ type, definition }) => [type, definition]),
+);
 
 export const NODE_COMPONENTS = nodeComponents;

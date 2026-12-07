@@ -41,7 +41,11 @@ import {
   ZoomOut,
 } from "@lucide/vue";
 import GameViewport from "../components/GameViewport.vue";
+import ContextMenu from "../components/ContextMenu.vue";
+import SpriteCutDialog from "../components/gameEngine/SpriteCutDialog.vue";
+import SpriteNodeDock from "../components/workspaces/sprite/SpriteNodeDock.vue";
 import {
+  deleteProjectAsset,
   getPersistentStorageStatus,
   getProjectAsset,
   listProjectAssets,
@@ -51,7 +55,8 @@ import {
   type AssetMetadata,
 } from "../engine/io/AssetLibrary";
 import PanelResizeHandle from "../components/layout/PanelResizeHandle.vue";
-import { NODE_CATALOG, NODE_COMPONENTS } from "./nodeCatalog.js";
+import { NODE_CATALOG, NODE_COMPONENTS, NODE_DEFINITIONS } from "./nodeCatalog.js";
+import type { SpriteFrameSettings } from "../engine/spriteFrames";
 
 type NodeType = string;
 
@@ -66,21 +71,119 @@ interface EditorNode {
   rotation: number;
   scale: number;
   assetId?: string;
+  visible?: boolean;
+  columns?: number;
+  rows?: number;
+  frame?: number;
+  marginLeft?: number;
+  marginTop?: number;
+  marginRight?: number;
+  marginBottom?: number;
+  spacingX?: number;
+  spacingY?: number;
+  animationFps?: number;
+  animationPlaying?: boolean;
+}
+
+function getSpriteFrameSettings(node: EditorNode, frame = node.frame ?? 0): SpriteFrameSettings {
+  return {
+    columns: node.columns ?? 1,
+    rows: node.rows ?? 1,
+    frame,
+    marginLeft: node.marginLeft ?? 0,
+    marginTop: node.marginTop ?? 0,
+    marginRight: node.marginRight ?? 0,
+    marginBottom: node.marginBottom ?? 0,
+    spacingX: node.spacingX ?? 0,
+    spacingY: node.spacingY ?? 0,
+  };
+}
+
+const pendingNodeRegistrations = new Map<number, Promise<boolean>>();
+
+function registerEditorNode(node: EditorNode): Promise<boolean> {
+  const pending = pendingNodeRegistrations.get(node.id);
+  if (pending) return pending;
+  const viewport = gameViewport.value;
+  if (!viewport) {
+    assetError.value = "The 2D viewport is not ready to create this node.";
+    return Promise.resolve(false);
+  }
+  const registration = viewport.addEditorNode(
+    String(node.id),
+    node.type,
+    node.x,
+    node.y,
+    node.parentId === null ? null : String(node.parentId),
+  ).then(() => {
+    viewport.setNodeTransform(String(node.id), {
+      rotation: node.rotation,
+      scale: node.scale,
+    });
+    viewport.setNodeVisible(String(node.id), node.visible ?? true);
+    return true;
+  }).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : "Could not create the 2D node.";
+    assetError.value = message;
+    log(`Could not create ${node.name}: ${message}`);
+    return false;
+  }).finally(() => {
+    pendingNodeRegistrations.delete(node.id);
+  });
+  pendingNodeRegistrations.set(node.id, registration);
+  return registration;
+}
+
+async function ensureNodeRegistered(node: EditorNode): Promise<boolean> {
+  if (node.parentId !== null) {
+    const parent = nodes.value.find((candidate) => candidate.id === node.parentId);
+    if (!parent) {
+      assetError.value = "The parent node is no longer in the scene.";
+      return false;
+    }
+    if (!(await ensureNodeRegistered(parent))) return false;
+  }
+  return registerEditorNode(node);
 }
 
 interface EditorViewport {
-  addImageAsset(id: string, blob: Blob, x: number, y: number): Promise<void>;
+  addEditorNode(id: string, type: string, x: number, y: number, parentId: string | null): Promise<void>;
+  addImageAsset(id: string, blob: Blob): Promise<void>;
   clearImageAssets(): Promise<void>;
-  setImageTransform(
+  clearEditorNodes(): Promise<void>;
+  setNodeTransform(
     id: string,
     transform: { x?: number; y?: number; rotation?: number; scale?: number },
   ): void;
+  setImageFrame(id: string, settings: SpriteFrameSettings): void;
+  setImageAnimation(id: string, settings: { playing: boolean; fps: number }): void;
+  setNodeVisible(id: string, visible: boolean): void;
+  clearImageAsset(id: string): void;
+  removeEditorNode(id: string): void;
+  reparentEditorNode(id: string, parentId: string): void;
+  screenToWorld(clientX: number, clientY: number): { x: number; y: number };
+  worldToNodeLocal(id: string, worldX: number, worldY: number): { x: number; y: number };
+}
+
+interface FileDropPayload {
+  files: File[];
+  clientX: number;
+  clientY: number;
+}
+
+interface EditorDropPayload {
+  sourceId: string;
+  sourceType: "node" | "asset";
+  targetId: string;
+  clientX: number;
+  clientY: number;
 }
 
 const nodes = ref<EditorNode[]>([]);
 const emit = defineEmits(["feedback"]);
 const gameViewport = ref<EditorViewport | null>(null);
 const assetPicker = ref<HTMLInputElement | null>(null);
+const spritePicker = ref<HTMLInputElement | null>(null);
 const assets = ref<AssetMetadata[]>([]);
 const assetFilter = ref("");
 const assetError = ref("");
@@ -89,12 +192,15 @@ const storageStatusLoaded = ref(false);
 const requestingPersistence = ref(false);
 const leftDockWidth = ref(230);
 const rightDockWidth = ref(245);
+const bottomDockHeight = ref(210);
 const selectedNodeId = ref<number | null>(null);
+const spriteCutDialogOpen = ref(false);
 const sceneTab = ref<"scene" | "import">("scene");
 const projectTab = ref<"files" | "history">("files");
 const rightTab = ref<"inspector" | "settings">("inspector");
-const bottomTab = ref<"output" | "debugger" | "audio">("output");
+const bottomTab = ref<"output" | "debugger" | "audio" | "spritesheet" | "animation">("output");
 const activeMenu = ref<string | null>(null);
+const contextMenu = ref<{ x: number; y: number; targetId: number | null } | null>(null);
 const nodePickerScope = ref<"root" | "child" | null>(null);
 const nodeSearch = ref("");
 const nodeFilter = ref("");
@@ -110,8 +216,47 @@ let nextNodeId = 1;
 const selectedNode = computed(
   () => nodes.value.find((node) => node.id === selectedNodeId.value) ?? null,
 );
+const selectedNodeDefinition = computed(
+  () => selectedNode.value ? NODE_DEFINITIONS[selectedNode.value.type] : null,
+);
 const selectedAsset = computed(
   () => assets.value.find((asset) => asset.id === selectedNode.value?.assetId) ?? null,
+);
+const selectedNodeIsSprite = computed(
+  () => selectedNode.value?.type === "Sprite2D" || selectedNode.value?.type === "AnimatedSprite2D",
+);
+const selectedSpriteFrameSettings = computed<SpriteFrameSettings>(() => ({
+  columns: selectedNode.value?.columns ?? 1,
+  rows: selectedNode.value?.rows ?? 1,
+  frame: selectedNode.value?.frame ?? 0,
+  marginLeft: selectedNode.value?.marginLeft ?? 0,
+  marginTop: selectedNode.value?.marginTop ?? 0,
+  marginRight: selectedNode.value?.marginRight ?? 0,
+  marginBottom: selectedNode.value?.marginBottom ?? 0,
+  spacingX: selectedNode.value?.spacingX ?? 0,
+  spacingY: selectedNode.value?.spacingY ?? 0,
+}));
+const contextMenuItems = computed(() => {
+  const targetId = contextMenu.value?.targetId;
+  if (targetId === null || targetId === undefined) {
+    return [
+      { label: "Create 2D Scene", action: "create-2d-root", icon: Grid2X2 },
+      { label: "Create UI Root", action: "create-ui-root", icon: PanelLeft },
+      { separator: true as const },
+      { label: "Other Node…", action: "create-other-root", icon: Plus },
+    ];
+  }
+  const node = nodes.value.find((item) => item.id === targetId);
+  const methods = node ? NODE_DEFINITIONS[node.type]?.methods ?? [] : [];
+  return [
+    { label: "Add Child Node…", action: "add-child", icon: Plus, disabled: !methods.includes("addChild") },
+    { label: "Duplicate", action: "duplicate", icon: FilePlus2, disabled: !methods.includes("duplicate") },
+    { separator: true as const },
+    { label: "Delete Node", action: "delete", icon: Trash2, danger: true, disabled: !methods.includes("queueFree") },
+  ];
+});
+const spriteAnimationPreviewing = computed(
+  () => nodes.value.some((node) => node.type === "AnimatedSprite2D" && node.animationPlaying),
 );
 const sceneLabel = computed(() => selectedNode.value?.depth === 0 ? selectedNode.value.name : "New2DScene");
 const menuIcons = {
@@ -140,6 +285,27 @@ const visibleNodes = computed(() => {
   return nodes.value.filter((node) => `${node.name} ${node.type}`.toLowerCase().includes(search));
 });
 
+function sortSceneTree(): void {
+  const originalOrder = new Map(nodes.value.map((node, index) => [node.id, index]));
+  const childrenByParent = new Map<number | null, EditorNode[]>();
+  for (const node of nodes.value) {
+    const siblings = childrenByParent.get(node.parentId) ?? [];
+    siblings.push(node);
+    childrenByParent.set(node.parentId, siblings);
+  }
+  const ordered: EditorNode[] = [];
+  const visit = (parentId: number | null): void => {
+    const children = childrenByParent.get(parentId) ?? [];
+    children.sort((a, b) => (originalOrder.get(a.id) ?? 0) - (originalOrder.get(b.id) ?? 0));
+    for (const child of children) {
+      ordered.push(child);
+      visit(child.id);
+    }
+  };
+  visit(null);
+  if (ordered.length === nodes.value.length) nodes.value = ordered;
+}
+
 function log(message: string): void {
   output.value = [...output.value.slice(-39), message];
 }
@@ -153,6 +319,34 @@ async function refreshAssets(): Promise<void> {
   }
 }
 
+async function deleteAsset(asset: AssetMetadata): Promise<void> {
+  try {
+    await deleteProjectAsset(asset.id);
+    for (const node of nodes.value) {
+      if (node.assetId !== asset.id) continue;
+      gameViewport.value?.clearImageAsset(String(node.id));
+      node.assetId = undefined;
+      node.columns = 1;
+      node.rows = 1;
+      node.frame = 0;
+      node.marginLeft = 0;
+      node.marginTop = 0;
+      node.marginRight = 0;
+      node.marginBottom = 0;
+      node.spacingX = 0;
+      node.spacingY = 0;
+      node.animationPlaying = false;
+    }
+    await refreshAssets();
+    recordHistory(`Deleted ${asset.name} from project assets`);
+    log(`${asset.name} deleted from project assets.`);
+    assetError.value = "";
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not delete this project asset.";
+    log(`Asset deletion failed: ${assetError.value}`);
+  }
+}
+
 async function importAsset(event: Event): Promise<void> {
   const input = event.target;
   if (!(input instanceof HTMLInputElement)) return;
@@ -160,20 +354,195 @@ async function importAsset(event: Event): Promise<void> {
   input.value = "";
   if (!file) return;
   try {
-    if (!file.type.startsWith("image/") && !/\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(file.name)) {
-      throw new Error("The game viewport currently accepts image assets.");
-    }
-    const asset = await saveProjectAsset({
-      blob: file,
-      name: file.name,
-      kind: "image",
-      details: { source: "Game Engine import" },
-    });
+    const asset = await storeImageFile(file, "Game Engine import");
     await refreshAssets();
-    log(`Imported ${asset.name} into the shared asset library.`);
+    if (selectedNodeIsSprite.value && selectedNode.value) {
+      await assignImageToNode(selectedNode.value, asset);
+    } else {
+      log(`Imported ${asset.name} into the shared asset library.`);
+    }
   } catch (error) {
     assetError.value = error instanceof Error ? error.message : "Could not import this asset.";
     log(`Asset import failed: ${assetError.value}`);
+  }
+}
+
+function isImageFile(file: File): boolean {
+  return file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(file.name);
+}
+
+async function storeImageFile(file: File, source: string): Promise<AssetMetadata> {
+  if (!isImageFile(file)) throw new Error(`${file.name} is not a supported image file.`);
+  return saveProjectAsset({
+    blob: file,
+    name: file.name,
+    kind: "image",
+    details: { source },
+  });
+}
+
+async function importDroppedFiles(payload: FileDropPayload): Promise<void> {
+  if (!payload.files.length) return;
+  try {
+    for (const file of payload.files) {
+      if (!isImageFile(file)) throw new Error(`${file.name} is not a supported image file.`);
+    }
+    for (const file of payload.files) {
+      await storeImageFile(file, "Game Engine file drop");
+    }
+    await refreshAssets();
+    log(`${payload.files.length} image${payload.files.length === 1 ? "" : "s"} added to the project assets.`);
+    assetError.value = "";
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not import the dropped files.";
+    log(`File drop failed: ${assetError.value}`);
+  }
+}
+
+async function importDroppedSprite(payload: FileDropPayload): Promise<void> {
+  const node = selectedNode.value;
+  if (!node || !selectedNodeIsSprite.value) {
+    assetError.value = "Select a Sprite2D or AnimatedSprite2D before dropping an image here.";
+    return;
+  }
+  if (payload.files.length !== 1) {
+    assetError.value = "Drop one sprite sheet at a time.";
+    return;
+  }
+  try {
+    const asset = await storeImageFile(payload.files[0], "2D Sprite file drop");
+    await refreshAssets();
+    await assignImageToNode(node, asset);
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not assign the dropped image.";
+    log(`Sprite file drop failed: ${assetError.value}`);
+  }
+}
+
+async function placeAssetAtWorldPosition(
+  asset: AssetMetadata,
+  worldX: number,
+  worldY: number,
+): Promise<void> {
+  if (!nodes.value.length) await createRoot("Node2D");
+  const root = nodes.value.find((node) => node.parentId === null);
+  const viewport = gameViewport.value;
+  if (!root || !viewport) throw new Error("Create a scene and wait for the viewport before dropping an image.");
+  if (!(await ensureNodeRegistered(root))) {
+    throw new Error(assetError.value || "The scene root could not be added to the 2D viewport.");
+  }
+  const position = viewport.worldToNodeLocal(String(root.id), worldX, worldY);
+  const node: EditorNode = {
+    id: nextNodeId++,
+    name: asset.name.replace(/\.[^.]+$/, "") || "Sprite2D",
+    type: "Sprite2D",
+    parentId: root.id,
+    depth: root.depth + 1,
+    x: position.x,
+    y: position.y,
+    rotation: 0,
+    scale: 1,
+    visible: true,
+  };
+  await assignImageToNode(node, asset);
+  nodes.value.push(node);
+  selectedNodeId.value = node.id;
+}
+
+async function placeDroppedFiles(payload: FileDropPayload): Promise<void> {
+  const viewport = gameViewport.value;
+  if (!viewport) {
+    assetError.value = "The 2D viewport is not ready to receive files.";
+    return;
+  }
+  try {
+    for (const file of payload.files) {
+      if (!isImageFile(file)) throw new Error(`${file.name} is not a supported image file.`);
+    }
+    const worldPosition = viewport.screenToWorld(payload.clientX, payload.clientY);
+    for (const [index, file] of payload.files.entries()) {
+      const asset = await storeImageFile(file, "2D Viewport file drop");
+      await placeAssetAtWorldPosition(asset, worldPosition.x + index * 24, worldPosition.y + index * 24);
+    }
+    await refreshAssets();
+    assetError.value = "";
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not place the dropped image.";
+    log(`Viewport file drop failed: ${assetError.value}`);
+  }
+}
+
+async function placeDroppedAsset(payload: EditorDropPayload): Promise<void> {
+  if (payload.sourceType !== "asset") return;
+  const asset = assets.value.find((item) => item.id === payload.sourceId);
+  const viewport = gameViewport.value;
+  if (!asset || !viewport) {
+    assetError.value = asset ? "The 2D viewport is not ready." : "This project asset is no longer available.";
+    return;
+  }
+  try {
+    const worldPosition = viewport.screenToWorld(payload.clientX, payload.clientY);
+    await placeAssetAtWorldPosition(asset, worldPosition.x, worldPosition.y);
+    assetError.value = "";
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not place this project asset.";
+    log(`Asset placement failed: ${assetError.value}`);
+  }
+}
+
+async function assignDroppedAssetToNode(payload: EditorDropPayload): Promise<void> {
+  const targetId = Number(payload.targetId);
+  const target = nodes.value.find((node) => node.id === targetId);
+  const asset = assets.value.find((item) => item.id === payload.sourceId);
+  if (!target || !asset) {
+    assetError.value = "The target node or project asset is no longer available.";
+    return;
+  }
+  if (target.type === "Sprite2D" || target.type === "AnimatedSprite2D") {
+    try {
+      await assignImageToNode(target, asset);
+      assetError.value = "";
+      recordHistory(`Assigned ${asset.name} to ${target.name}`);
+      return;
+    } catch (error) {
+      assetError.value = error instanceof Error ? error.message : "Could not assign this image.";
+      return;
+    }
+  }
+  const child: EditorNode = {
+    id: nextNodeId++,
+    name: asset.name.replace(/\.[^.]+$/, "") || "Sprite2D",
+    type: "Sprite2D",
+    parentId: target.id,
+    depth: target.depth + 1,
+    x: 0,
+    y: 0,
+    rotation: 0,
+    scale: 1,
+    visible: true,
+  };
+  try {
+    await assignImageToNode(child, asset);
+    nodes.value.push(child);
+    selectedNodeId.value = child.id;
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not place this image under the node.";
+    log(`Asset drop failed: ${assetError.value}`);
+  }
+}
+
+async function assignDroppedAssetToSelectedSprite(payload: EditorDropPayload): Promise<void> {
+  if (payload.sourceType !== "asset") return;
+  const node = selectedNode.value;
+  const asset = assets.value.find((item) => item.id === payload.sourceId);
+  if (!node || !selectedNodeIsSprite.value || !asset) {
+    assetError.value = "Select a Sprite2D node and choose an image asset to assign.";
+    return;
+  }
+  try {
+    await assignImageToNode(node, asset);
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not assign this image.";
   }
 }
 
@@ -183,37 +552,172 @@ async function addAssetToScene(asset: AssetMetadata): Promise<void> {
     return;
   }
   try {
-    const storedAsset = await getProjectAsset(asset.id);
-    if (!storedAsset) throw new Error("This asset is no longer available in the library.");
-    if (!storedAsset.mimeType.startsWith("image/")) {
-      throw new Error("This library entry does not contain a supported image.");
+    if (selectedNodeIsSprite.value && selectedNode.value) {
+      await assignImageToNode(selectedNode.value, asset);
+      return;
     }
-    const viewport = gameViewport.value;
-    if (!viewport) throw new Error("The 2D viewport is not ready yet.");
-    if (!nodes.value.length) createRoot("Node2D");
+    if (!nodes.value.length) await createRoot("Node2D");
     const parent = selectedNode.value ?? nodes.value[0];
+    if (!parent) throw new Error(assetError.value || "Create a scene root before adding an image.");
     const node: EditorNode = {
       id: nextNodeId++,
       name: asset.name.replace(/\.[^.]+$/, "") || "Sprite2D",
       type: "Sprite2D",
       parentId: parent.id,
       depth: parent.depth + 1,
-      x: 1600,
-      y: 1200,
+      x: 0,
+      y: 0,
       rotation: 0,
       scale: 1,
-      assetId: asset.id,
+      visible: true,
     };
-    await viewport.addImageAsset(String(node.id), storedAsset.blob, node.x, node.y);
+    await assignImageToNode(node, asset);
     nodes.value.push(node);
     selectedNodeId.value = node.id;
-    recordHistory(`Added ${asset.name} from the asset library`);
-    log(`Added ${asset.name} to the 2D scene.`);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not add this asset to the scene.";
     assetError.value = message;
     log(`Could not add ${asset.name}: ${message}`);
   }
+}
+
+async function assignImageToNode(node: EditorNode, asset: AssetMetadata): Promise<void> {
+  if (!asset.mimeType.startsWith("image/")) throw new Error("Choose an image asset.");
+  const storedAsset = await getProjectAsset(asset.id);
+  if (!storedAsset) throw new Error("This asset is no longer available in the library.");
+  if (!storedAsset.mimeType.startsWith("image/")) {
+    throw new Error("This library entry does not contain a supported image.");
+  }
+  const viewport = gameViewport.value;
+  if (!viewport) throw new Error("The 2D viewport is not ready yet.");
+  const nodeIsInScene = nodes.value.some((current) => current.id === node.id);
+  if (!(await ensureNodeRegistered(node))) {
+    throw new Error(assetError.value || "The node or its parent could not be added to the 2D viewport.");
+  }
+  node.columns = 1;
+  node.rows = 1;
+  node.frame = 0;
+  node.marginLeft = 0;
+  node.marginTop = 0;
+  node.marginRight = 0;
+  node.marginBottom = 0;
+  node.spacingX = 0;
+  node.spacingY = 0;
+  node.animationFps ??= 8;
+  node.animationPlaying = false;
+  try {
+    await viewport.addImageAsset(String(node.id), storedAsset.blob);
+    node.assetId = asset.id;
+    viewport.setNodeTransform(String(node.id), {
+      x: node.x,
+      y: node.y,
+      rotation: node.rotation,
+      scale: node.scale,
+    });
+    viewport.setNodeVisible(String(node.id), node.visible ?? true);
+    viewport.setImageFrame(String(node.id), getSpriteFrameSettings(node));
+    viewport.setImageAnimation(String(node.id), {
+      playing: node.type === "AnimatedSprite2D" && node.animationPlaying === true,
+      fps: node.animationFps,
+    });
+  } catch (error) {
+    if (!nodeIsInScene) viewport.removeEditorNode(String(node.id));
+    throw error;
+  }
+  recordHistory(`Assigned ${asset.name} to ${node.name}`);
+  assetError.value = "";
+  log(`Assigned ${asset.name} to ${node.name}.`);
+}
+
+async function importImageForSelectedNode(event: Event): Promise<void> {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  const file = input.files?.[0];
+  input.value = "";
+  const node = selectedNode.value;
+  if (!file || !node || !selectedNodeIsSprite.value) return;
+  try {
+    const asset = await storeImageFile(file, "2D Sprite node");
+    await refreshAssets();
+    await assignImageToNode(node, asset);
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not import this image.";
+    log(`Image import failed: ${assetError.value}`);
+  }
+}
+
+async function assignSelectedAsset(event: Event): Promise<void> {
+  const input = event.target;
+  const node = selectedNode.value;
+  if (!(input instanceof HTMLSelectElement) || !node || !input.value) return;
+  const asset = assets.value.find((item) => item.id === input.value);
+  if (!asset) {
+    assetError.value = "This image is no longer available in the asset library.";
+    return;
+  }
+  try {
+    await assignImageToNode(node, asset);
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not assign this image.";
+    log(`Image assignment failed: ${assetError.value}`);
+  }
+}
+
+function applySpriteCutSettings(settings: SpriteFrameSettings): void {
+  const node = selectedNode.value;
+  if (!node?.assetId) return;
+  const previous = getSpriteFrameSettings(node);
+  Object.assign(node, settings);
+  try {
+    gameViewport.value?.setImageFrame(String(node.id), settings);
+    assetError.value = "";
+    recordHistory(`Cut ${node.name} sprite sheet into ${settings.columns} × ${settings.rows} frames`);
+    log(`${node.name} sprite sheet cut into ${settings.columns} columns and ${settings.rows} rows.`);
+  } catch (error) {
+    Object.assign(node, previous);
+    assetError.value = error instanceof Error ? error.message : "Could not cut this sprite sheet.";
+    log(`Sprite sheet cut failed: ${assetError.value}`);
+  }
+}
+
+function openSpriteCutDialog(): void {
+  if (!selectedNode.value?.assetId || !selectedNodeIsSprite.value) return;
+  spriteCutDialogOpen.value = true;
+}
+
+function updateAnimationFps(event: Event): void {
+  const input = event.target;
+  const node = selectedNode.value;
+  if (!(input instanceof HTMLInputElement) || !node) return;
+  const fps = Number(input.value);
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60) {
+    input.value = String(node.animationFps ?? 8);
+    return;
+  }
+  const previousFps = node.animationFps ?? 8;
+  node.animationFps = fps;
+  try {
+    gameViewport.value?.setImageAnimation(String(node.id), {
+      playing: node.animationPlaying === true,
+      fps,
+    });
+    assetError.value = "";
+  } catch (error) {
+    node.animationFps = previousFps;
+    input.value = String(previousFps);
+    assetError.value = error instanceof Error ? error.message : "Could not update sprite animation.";
+  }
+}
+
+function updateAnimationPlaying(event: Event): void {
+  const input = event.target;
+  const node = selectedNode.value;
+  if (!(input instanceof HTMLInputElement) || !node) return;
+  node.animationPlaying = input.checked;
+  gameViewport.value?.setImageAnimation(String(node.id), {
+    playing: node.animationPlaying,
+    fps: node.animationFps ?? 8,
+  });
 }
 
 async function requestStoragePersistence(): Promise<void> {
@@ -241,8 +745,8 @@ function recordHistory(message: string): void {
   history.value = [message, ...history.value].slice(0, 30);
 }
 
-function createRoot(type: NodeType): void {
-  if (nodes.value.length) return;
+async function createRoot(type: NodeType): Promise<boolean> {
+  if (nodes.value.length) return false;
   const node: EditorNode = {
     id: nextNodeId++,
     name: type,
@@ -253,21 +757,29 @@ function createRoot(type: NodeType): void {
     y: 0,
     rotation: 0,
     scale: 1,
+    visible: true,
   };
   nodes.value = [node];
   selectedNodeId.value = node.id;
   nodePickerScope.value = null;
   nodeFilter.value = "";
+  if (!(await registerEditorNode(node))) {
+    nodes.value = [];
+    selectedNodeId.value = null;
+    return false;
+  }
   recordHistory(`Created ${type} root`);
   log(type === "Node2D" ? "Node2D root created. No Camera2D node was added." : `${type} root created.`);
+  return true;
 }
 
-function addNode(type: NodeType): void {
+async function addNode(type: NodeType): Promise<void> {
   if (!nodes.value.length) {
-    createRoot(type);
+    await createRoot(type);
     return;
   }
   const parent = selectedNode.value ?? nodes.value[0];
+  if (!(await ensureNodeRegistered(parent))) return;
   const node: EditorNode = {
     id: nextNodeId++,
     name: type,
@@ -278,7 +790,9 @@ function addNode(type: NodeType): void {
     y: 0,
     rotation: 0,
     scale: 1,
+    visible: true,
   };
+  if (!(await registerEditorNode(node))) return;
   nodes.value.push(node);
   selectedNodeId.value = node.id;
   nodePickerScope.value = null;
@@ -288,8 +802,8 @@ function addNode(type: NodeType): void {
 }
 
 function newScene(): void {
-  void gameViewport.value?.clearImageAssets().catch((error: unknown) => {
-    log(`Could not release scene images: ${error instanceof Error ? error.message : "unknown error"}`);
+  void gameViewport.value?.clearEditorNodes().catch((error: unknown) => {
+    log(`Could not clear scene nodes: ${error instanceof Error ? error.message : "unknown error"}`);
   });
   nodes.value = [];
   selectedNodeId.value = null;
@@ -304,9 +818,39 @@ function openNodePicker(scope: "root" | "child"): void {
   nodeSearch.value = "";
 }
 
+function openSceneContextMenu(event: MouseEvent): void {
+  event.preventDefault();
+  const selectedId = nodes.value.find((node) => node.id === selectedNodeId.value)?.id;
+  contextMenu.value = {
+    x: event.clientX,
+    y: event.clientY,
+    targetId: selectedId ?? nodes.value[0]?.id ?? null,
+  };
+}
+
+function openNodeContextMenu(nodeId: number, event: MouseEvent): void {
+  event.preventDefault();
+  selectedNodeId.value = nodeId;
+  contextMenu.value = { x: event.clientX, y: event.clientY, targetId: nodeId };
+}
+
+function handleSceneContextAction(action: string): void {
+  const targetId = contextMenu.value?.targetId;
+  if (targetId !== null && targetId !== undefined && nodes.value.some((node) => node.id === targetId)) {
+    selectedNodeId.value = targetId;
+  }
+  contextMenu.value = null;
+  if (action === "add-child") openNodePicker("child");
+  else if (action === "duplicate") void duplicateSelectedNode();
+  else if (action === "delete") deleteSelectedNode();
+  else if (action === "create-2d-root") createRoot("Node2D");
+  else if (action === "create-ui-root") createRoot("Control");
+  else if (action === "create-other-root") openNodePicker("root");
+}
+
 function chooseNodeType(type: string): void {
-  if (nodePickerScope.value === "child" && nodes.value.length) addNode(type);
-  else createRoot(type);
+  if (nodePickerScope.value === "child" && nodes.value.length) void addNode(type);
+  else void createRoot(type);
 }
 
 function updateSelected(field: "name" | "x" | "y" | "rotation" | "scale", value: string | number): void {
@@ -318,13 +862,202 @@ function updateSelected(field: "name" | "x" | "y" | "rotation" | "scale", value:
   const nextValue = Number(value);
   if (!Number.isFinite(nextValue)) return;
   selectedNode.value[field] = nextValue;
-  if (selectedNode.value.assetId) {
-    gameViewport.value?.setImageTransform(String(selectedNode.value.id), {
-      x: selectedNode.value.x,
-      y: selectedNode.value.y,
-      rotation: selectedNode.value.rotation,
-      scale: selectedNode.value.scale,
-    });
+  gameViewport.value?.setNodeTransform(String(selectedNode.value.id), {
+    x: selectedNode.value.x,
+    y: selectedNode.value.y,
+    rotation: selectedNode.value.rotation,
+    scale: selectedNode.value.scale,
+  });
+}
+
+function selectEditorNode(id: string): void {
+  const node = nodes.value.find((item) => String(item.id) === id);
+  if (node) selectedNodeId.value = node.id;
+}
+
+function updateNodePosition(position: { id: string; x: number; y: number }): void {
+  const node = nodes.value.find((item) => String(item.id) === position.id);
+  if (!node) return;
+  node.x = position.x;
+  node.y = position.y;
+}
+
+function reparentNode(payload: EditorDropPayload): void {
+  if (payload.sourceType === "asset") {
+    void assignDroppedAssetToNode(payload);
+    return;
+  }
+  const sourceId = Number(payload.sourceId);
+  const targetId = Number(payload.targetId);
+  const source = nodes.value.find((node) => node.id === sourceId);
+  const target = nodes.value.find((node) => node.id === targetId);
+  if (!source || !target || source.id === target.id) return;
+  if (source.parentId === null) {
+    assetError.value = "The root node cannot be moved beneath another node.";
+    return;
+  }
+  if (source.parentId === target.id) return;
+
+  const subtree = new Set([source.id]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const node of nodes.value) {
+      if (node.parentId !== null && subtree.has(node.parentId) && !subtree.has(node.id)) {
+        subtree.add(node.id);
+        added = true;
+      }
+    }
+  }
+  if (subtree.has(target.id)) {
+    assetError.value = "A node cannot be moved beneath itself or one of its children.";
+    return;
+  }
+
+  const viewport = gameViewport.value;
+  if (!viewport) {
+    assetError.value = "The 2D viewport is not ready to move this node.";
+    return;
+  }
+  try {
+    viewport.reparentEditorNode(String(source.id), String(target.id));
+    source.parentId = target.id;
+    const updateDepth = (node: EditorNode, depth: number): void => {
+      node.depth = depth;
+      for (const child of nodes.value) {
+        if (child.parentId === node.id) updateDepth(child, depth + 1);
+      }
+    };
+    updateDepth(source, target.depth + 1);
+    sortSceneTree();
+    assetError.value = "";
+    recordHistory(`Moved ${source.name} under ${target.name}`);
+    log(`${source.name} moved under ${target.name}.`);
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not move this node.";
+    log(`Node move failed: ${assetError.value}`);
+  }
+}
+
+function updateNodeVisibility(event: Event): void {
+  const input = event.target;
+  const node = selectedNode.value;
+  if (!(input instanceof HTMLInputElement) || !node) return;
+  node.visible = input.checked;
+  gameViewport.value?.setNodeVisible(String(node.id), node.visible);
+}
+
+function removeImageFromSelectedNode(): void {
+  const node = selectedNode.value;
+  if (!node?.assetId) return;
+  gameViewport.value?.clearImageAsset(String(node.id));
+  node.assetId = undefined;
+  node.columns = 1;
+  node.rows = 1;
+  node.frame = 0;
+  node.marginLeft = 0;
+  node.marginTop = 0;
+  node.marginRight = 0;
+  node.marginBottom = 0;
+  node.spacingX = 0;
+  node.spacingY = 0;
+  node.animationPlaying = false;
+  recordHistory(`Removed image from ${node.name}`);
+  assetError.value = "";
+  log(`Image removed from ${node.name}; the project asset was kept.`);
+}
+
+async function duplicateSelectedNode(): Promise<void> {
+  const source = selectedNode.value;
+  if (!source) return;
+  const duplicate: EditorNode = {
+    ...source,
+    id: nextNodeId++,
+    name: `${source.name} Copy`,
+    x: source.x + 24,
+    y: source.y + 24,
+    visible: source.visible ?? true,
+    animationPlaying: false,
+  };
+  try {
+    if (source.assetId) {
+      const asset = assets.value.find((item) => item.id === source.assetId);
+      if (!asset) throw new Error("The source node's image is no longer available.");
+      await assignImageToNode(duplicate, asset);
+      duplicate.columns = source.columns ?? 1;
+      duplicate.rows = source.rows ?? 1;
+      duplicate.frame = source.frame ?? 0;
+      duplicate.marginLeft = source.marginLeft ?? 0;
+      duplicate.marginTop = source.marginTop ?? 0;
+      duplicate.marginRight = source.marginRight ?? 0;
+      duplicate.marginBottom = source.marginBottom ?? 0;
+      duplicate.spacingX = source.spacingX ?? 0;
+      duplicate.spacingY = source.spacingY ?? 0;
+      duplicate.animationFps = source.animationFps ?? 8;
+      duplicate.animationPlaying = source.animationPlaying ?? false;
+      gameViewport.value?.setImageFrame(String(duplicate.id), getSpriteFrameSettings(duplicate));
+      gameViewport.value?.setImageAnimation(String(duplicate.id), {
+        playing: duplicate.type === "AnimatedSprite2D" && duplicate.animationPlaying,
+        fps: duplicate.animationFps,
+      });
+      gameViewport.value?.setNodeVisible(String(duplicate.id), duplicate.visible ?? true);
+    }
+    if (!source.assetId) {
+      if (!(await ensureNodeRegistered(duplicate))) return;
+    }
+    nodes.value.push(duplicate);
+    selectedNodeId.value = duplicate.id;
+    recordHistory(`Duplicated ${source.name}`);
+    log(`${source.name} duplicated.`);
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not duplicate this node.";
+    log(`Node duplication failed: ${assetError.value}`);
+  }
+}
+
+function deleteSelectedNode(): void {
+  const selected = selectedNode.value;
+  if (!selected) return;
+  const removedIds = new Set([selected.id]);
+  let addedDescendant = true;
+  while (addedDescendant) {
+    addedDescendant = false;
+    for (const node of nodes.value) {
+      if (node.parentId !== null && removedIds.has(node.parentId) && !removedIds.has(node.id)) {
+        removedIds.add(node.id);
+        addedDescendant = true;
+      }
+    }
+  }
+  const removedNodes = nodes.value.filter((node) => removedIds.has(node.id));
+  const getDepth = (node: EditorNode): number => {
+    let depth = 0;
+    let parentId = node.parentId;
+    while (parentId !== null) {
+      depth += 1;
+      parentId = nodes.value.find((candidate) => candidate.id === parentId)?.parentId ?? null;
+    }
+    return depth;
+  };
+  removedNodes.sort((a, b) => getDepth(b) - getDepth(a));
+  for (const node of removedNodes) gameViewport.value?.removeEditorNode(String(node.id));
+  nodes.value = nodes.value.filter((node) => !removedIds.has(node.id));
+  selectedNodeId.value = nodes.value.some((node) => node.id === selected.parentId)
+    ? selected.parentId
+    : nodes.value[0]?.id ?? null;
+  recordHistory(`Deleted ${selected.name} and its children`);
+  log(`${selected.name} and its children removed from the scene.`);
+}
+
+function selectSpriteFrame(frame: number): void {
+  const node = selectedNode.value;
+  if (!node?.assetId || !Number.isInteger(frame) || frame < 0) return;
+  try {
+    gameViewport.value?.setImageFrame(String(node.id), getSpriteFrameSettings(node, frame));
+    node.frame = frame;
+    assetError.value = "";
+  } catch (error) {
+    assetError.value = error instanceof Error ? error.message : "Could not select this sprite frame.";
   }
 }
 
@@ -431,6 +1164,7 @@ onUnmounted(() => {
 
 <template>
   <main class="engine-editor" aria-label="2D game editor" @click="activeMenu = null">
+    <input ref="spritePicker" class="asset-picker" type="file" accept="image/*" @change="importImageForSelectedNode" />
     <header class="godot-header">
       <nav class="godot-menus" aria-label="Editor menus">
         <div v-for="menu in ['File', 'Edit', 'Scene', 'Project', 'Debug', 'Editor', 'Help']" :key="menu" class="godot-menu-wrap">
@@ -504,7 +1238,11 @@ onUnmounted(() => {
             <button v-if="sceneTab === 'scene' && nodes.length" type="button" title="Add child node" aria-label="Add child node" @click="openNodePicker('child')"><Plus :size="14" aria-hidden="true" /></button>
             <button type="button" title="Scene options" aria-label="Scene options"><MoreHorizontal :size="14" aria-hidden="true" /></button>
           </header>
-          <div v-if="sceneTab === 'scene'" class="scene-panel-content">
+          <div
+            v-if="sceneTab === 'scene'"
+            class="scene-panel-content"
+            @contextmenu="openSceneContextMenu"
+          >
             <div class="scene-tools">
               <button type="button" title="Add a child node" aria-label="Add a child node" :disabled="!nodes.length" @click="openNodePicker('child')"><Plus :size="14" aria-hidden="true" /></button>
               <button type="button" title="Instance a scene" aria-label="Instance a scene" disabled><FilePlus2 :size="14" aria-hidden="true" /></button>
@@ -536,19 +1274,27 @@ onUnmounted(() => {
                 </button>
                 <p v-if="!filteredNodeTypes.length">No matching 2D nodes.</p>
               </div>
-              <component
-                :is="NODE_COMPONENTS[node.type] ?? NODE_COMPONENTS.Node2D"
+              <Drag
                 v-for="node in visibleNodes"
                 :key="node.id"
-                :node="node"
-                :selected="selectedNodeId === node.id"
-                @select="selectedNodeId = $event"
-              />
+                :drag-id="node.id"
+                :disabled="node.parentId === null"
+                :accept-drag-types="['node', 'asset']"
+                @drop="reparentNode"
+              >
+                <component
+                  :is="NODE_COMPONENTS[node.type] ?? NODE_COMPONENTS.Node2D"
+                  :node="node"
+                  :selected="selectedNodeId === node.id"
+                  @select="selectedNodeId = $event"
+                  @contextmenu="openNodeContextMenu"
+                />
+              </Drag>
             </div>
           </div>
           <div v-else class="import-view">
             <strong>Import</strong>
-            <p>Imported textures, audio, and other project resources will appear here.</p>
+            <p>Select a Sprite2D or AnimatedSprite2D node to import an image and edit its sprite frames in the Inspector.</p>
           </div>
         </section>
 
@@ -559,45 +1305,73 @@ onUnmounted(() => {
             <span class="panel-spacer"></span>
             <button type="button" title="Refresh shared assets" aria-label="Refresh shared assets" @click="refreshAssets"><RefreshCw :size="14" aria-hidden="true" /></button>
           </header>
-          <div v-if="projectTab === 'files'" class="filesystem-content">
-            <div class="project-path"><span><ArrowLeft :size="12" aria-hidden="true" /></span><span><ArrowRight :size="12" aria-hidden="true" /></span><strong>res://</strong></div>
-            <div class="file-filter"><input v-model="assetFilter" aria-label="Filter files" placeholder="Filter Files" /><Search :size="13" aria-hidden="true" /></div>
-            <div class="project-folder"><Star :size="13" aria-hidden="true" /> Favorites</div>
-            <div class="project-folder active"><FolderOpen :size="13" aria-hidden="true" /> Shared project assets</div>
-            <div class="asset-library-actions">
-              <button type="button" @click="assetPicker?.click()"><ImagePlus :size="13" aria-hidden="true" />Import image…</button>
-              <button
-                type="button"
-                :disabled="requestingPersistence || persistentStorage === true"
-                :title="persistentStorage === true ? 'Persistent storage is already enabled' : 'Request persistent storage for this browser project'"
-                @click="requestStoragePersistence"
+          <Drag
+            v-if="projectTab === 'files'"
+            class="filesystem-drop-target"
+            drag-id="project-assets"
+            :disabled="true"
+            accept-files
+            drop-label="Drop image files to add them to the project"
+            @files="importDroppedFiles"
+          >
+            <div class="filesystem-content">
+              <div class="project-path"><span><ArrowLeft :size="12" aria-hidden="true" /></span><span><ArrowRight :size="12" aria-hidden="true" /></span><strong>res://</strong></div>
+              <div class="file-filter"><input v-model="assetFilter" aria-label="Filter files" placeholder="Filter Files" /><Search :size="13" aria-hidden="true" /></div>
+              <div class="project-folder"><Star :size="13" aria-hidden="true" /> Favorites</div>
+              <div class="project-folder active"><FolderOpen :size="13" aria-hidden="true" /> Shared project assets</div>
+              <div class="asset-library-actions">
+                <button type="button" @click="assetPicker?.click()"><ImagePlus :size="13" aria-hidden="true" />Import image…</button>
+                <button
+                  type="button"
+                  :disabled="requestingPersistence || persistentStorage === true"
+                  :title="persistentStorage === true ? 'Persistent storage is already enabled' : 'Request persistent storage for this browser project'"
+                  @click="requestStoragePersistence"
+                >
+                  <ShieldCheck :size="13" aria-hidden="true" />
+                  {{ requestingPersistence ? "Requesting…" : persistentStorage === true ? "Storage protected" : storageStatusLoaded ? "Protect storage" : "Checking storage…" }}
+                </button>
+                <input ref="assetPicker" class="asset-picker" type="file" accept="image/*" @change="importAsset" />
+              </div>
+              <p v-if="assetError" class="asset-error" role="alert">{{ assetError }}</p>
+              <Drag
+                v-for="asset in visibleAssets"
+                :key="asset.id"
+                class="asset-drag-source"
+                :drag-id="asset.id"
+                drag-type="asset"
               >
-                <ShieldCheck :size="13" aria-hidden="true" />
-                {{ requestingPersistence ? "Requesting…" : persistentStorage === true ? "Storage protected" : storageStatusLoaded ? "Protect storage" : "Checking storage…" }}
-              </button>
-              <input ref="assetPicker" class="asset-picker" type="file" accept="image/*" @change="importAsset" />
+                <div class="asset-entry">
+                  <button
+                    type="button"
+                    class="asset-entry-main"
+                    :title="`${asset.name} · ${asset.kind} · ${asset.details.source ?? 'Shared project asset'}`"
+                    @click="addAssetToScene(asset)"
+                  >
+                    <span class="asset-icon">
+                      <FileText v-if="asset.kind === 'scene'" :size="14" aria-hidden="true" />
+                      <Grid2X2 v-else-if="asset.kind === 'map' || asset.kind === 'tileset'" :size="14" aria-hidden="true" />
+                      <Image v-else :size="14" aria-hidden="true" />
+                    </span>
+                    <span class="asset-entry-copy"><strong>{{ asset.name }}</strong><small>{{ asset.kind }} · {{ Math.max(1, Math.round(asset.size / 1024)) }} KB</small></span>
+                    <span v-if="asset.mimeType.startsWith('image/')" class="asset-add-action"><Plus :size="13" aria-hidden="true" /></span>
+                  </button>
+                  <button
+                    v-if="asset.mimeType.startsWith('image/')"
+                    type="button"
+                    class="asset-delete-button"
+                    :aria-label="`Delete ${asset.name} from project assets`"
+                    :title="`Delete ${asset.name}`"
+                    @click.stop="deleteAsset(asset)"
+                  >
+                    <Trash2 :size="13" aria-hidden="true" />
+                  </button>
+                </div>
+              </Drag>
+              <p v-if="!visibleAssets.length && !assetError" class="empty-files">
+                {{ assets.length ? "No files match this filter." : "Drop images here or import them into the project." }}
+              </p>
             </div>
-            <p v-if="assetError" class="asset-error" role="alert">{{ assetError }}</p>
-            <button
-              v-for="asset in visibleAssets"
-              :key="asset.id"
-              type="button"
-              class="asset-entry"
-              :title="`${asset.name} · ${asset.kind} · ${asset.details.source ?? 'Shared project asset'}`"
-              @click="addAssetToScene(asset)"
-            >
-              <span class="asset-icon">
-                <FileText v-if="asset.kind === 'scene'" :size="14" aria-hidden="true" />
-                <Grid2X2 v-else-if="asset.kind === 'map' || asset.kind === 'tileset'" :size="14" aria-hidden="true" />
-                <Image v-else :size="14" aria-hidden="true" />
-              </span>
-              <span class="asset-entry-copy"><strong>{{ asset.name }}</strong><small>{{ asset.kind }} · {{ Math.max(1, Math.round(asset.size / 1024)) }} KB</small></span>
-              <span v-if="asset.mimeType.startsWith('image/')" class="asset-add-action"><Plus :size="13" aria-hidden="true" /></span>
-            </button>
-            <p v-if="!visibleAssets.length && !assetError" class="empty-files">
-              {{ assets.length ? "No files match this filter." : "Import an image or create an asset in another workspace." }}
-            </p>
-          </div>
+          </Drag>
           <div v-else class="history-list">
             <p v-if="!history.length" class="empty-files">No scene changes yet</p>
             <button v-for="(item, index) in history" :key="`${index}-${item}`" type="button">{{ item }}</button>
@@ -634,23 +1408,48 @@ onUnmounted(() => {
           <span class="drag-help">Drag to pan · Wheel to zoom</span>
         </div>
         <div class="viewport-frame">
-          <GameViewport
-            ref="gameViewport"
-            scene-type="empty"
-            :show-toolbar="false"
-            :paused="!isPlaying"
-            :grid-visible="gridVisible"
-            :grid-size="gridSize"
-            :max-f-p-s="maxFPS"
-            :zoom="viewportZoom"
-            @update:zoom="viewportZoom = $event"
-          />
+          <Drag
+            class="viewport-file-drop-zone"
+            drag-id="scene-viewport"
+            :disabled="true"
+            accept-files
+            :accept-drag-types="['asset']"
+            drop-label="Drop an image to place it in the scene"
+            @files="placeDroppedFiles"
+            @drop="placeDroppedAsset"
+          >
+            <GameViewport
+              ref="gameViewport"
+              scene-type="empty"
+              :show-toolbar="false"
+              :paused="!isPlaying && !spriteAnimationPreviewing"
+              :grid-visible="gridVisible"
+              :grid-size="gridSize"
+              :max-f-p-s="maxFPS"
+              :zoom="viewportZoom"
+              @update:zoom="viewportZoom = $event"
+              @node-select="selectEditorNode"
+              @node-move="updateNodePosition"
+            />
+          </Drag>
         </div>
-        <section class="bottom-dock">
+        <PanelResizeHandle
+          class="bottom-dock-resize-handle"
+          side="top"
+          orientation="horizontal"
+          label="bottom dock"
+          :height="bottomDockHeight"
+          :min="100"
+          :max="500"
+          @update:height="bottomDockHeight = $event"
+        />
+        <section class="bottom-dock" :style="{ height: `${bottomDockHeight}px` }">
           <header class="bottom-tabs">
             <button type="button" :class="{ active: bottomTab === 'output' }" @click="bottomTab = 'output'"><MessageSquare :size="13" aria-hidden="true" />Output</button>
             <button type="button" :class="{ active: bottomTab === 'debugger' }" @click="bottomTab = 'debugger'"><Bug :size="13" aria-hidden="true" />Debugger</button>
             <button type="button" :class="{ active: bottomTab === 'audio' }" @click="bottomTab = 'audio'"><Activity :size="13" aria-hidden="true" />Audio</button>
+            <button type="button" :class="{ active: bottomTab === 'spritesheet' }" @click="bottomTab = 'spritesheet'"><Grid2X2 :size="13" aria-hidden="true" />Sprite Sheet</button>
+            <button type="button" :class="{ active: bottomTab === 'animation' }" @click="bottomTab = 'animation'"><Play :size="13" aria-hidden="true" />Animation</button>
             <span class="panel-spacer"></span>
             <button v-if="bottomTab === 'output'" type="button" class="clear-output" @click="output = []"><Trash2 :size="13" aria-hidden="true" />Clear</button>
           </header>
@@ -659,7 +1458,26 @@ onUnmounted(() => {
             <p v-if="!output.length" class="empty-files">Output is clear.</p>
           </div>
           <div v-else-if="bottomTab === 'debugger'" class="bottom-empty">Run the scene to inspect runtime state.</div>
-          <div v-else class="bottom-empty">No audio buses are configured.</div>
+          <div v-else-if="bottomTab === 'audio'" class="bottom-empty">No audio buses are configured.</div>
+          <Drag
+            v-else
+            class="sprite-file-drop-zone"
+            drag-id="sprite-sheet"
+            :disabled="true"
+            accept-files
+            :accept-drag-types="['asset']"
+            drop-label="Drop one image to assign it to the selected sprite"
+            @files="importDroppedSprite"
+            @drop="assignDroppedAssetToSelectedSprite"
+          >
+            <SpriteNodeDock
+            class="sprite-workspace-dock"
+            :asset="selectedAsset"
+            :node="selectedNode"
+            :mode="bottomTab"
+            @select-frame="selectSpriteFrame"
+            />
+          </Drag>
         </section>
       </section>
 
@@ -689,6 +1507,12 @@ onUnmounted(() => {
               <label class="property-row"><span>Name</span><input :value="selectedNode.name" @input="updateSelectedFromInput('name', $event)" /></label>
               <div class="property-row"><span>Type</span><output>{{ selectedNode.type }}</output></div>
               <div v-if="selectedNode.assetId" class="property-row"><span>Texture</span><output>{{ selectedAsset?.name ?? "Missing asset" }}</output></div>
+              <label class="node-visibility"><input type="checkbox" :checked="selectedNode.visible ?? true" @change="updateNodeVisibility" />Visible</label>
+              <div class="node-actions">
+                <button v-if="selectedNodeDefinition?.methods.includes('addChild')" type="button" @click="openNodePicker('child')"><Plus :size="12" aria-hidden="true" />Add Child</button>
+                <button v-if="selectedNodeDefinition?.methods.includes('duplicate')" type="button" @click="duplicateSelectedNode"><FilePlus2 :size="12" aria-hidden="true" />Duplicate</button>
+                <button v-if="selectedNodeDefinition?.methods.includes('queueFree')" type="button" class="danger" @click="deleteSelectedNode"><Trash2 :size="12" aria-hidden="true" />Delete</button>
+              </div>
             </section>
             <section class="property-section">
               <h3>Transform</h3>
@@ -697,6 +1521,51 @@ onUnmounted(() => {
               <label class="property-row"><span>Rotation</span><input type="number" :value="selectedNode.rotation" @change="updateSelectedFromInput('rotation', $event)" /></label>
               <label class="property-row"><span>Scale</span><input type="number" min="0.01" step="0.1" :value="selectedNode.scale" @change="updateSelectedFromInput('scale', $event)" /></label>
             </section>
+            <Drag
+              v-if="selectedNodeIsSprite"
+              class="sprite-inspector-drop-zone"
+              drag-id="sprite-inspector"
+              :disabled="true"
+              accept-files
+              :accept-drag-types="['asset']"
+              drop-label="Drop an image to assign it to this sprite"
+              @files="importDroppedSprite"
+              @drop="assignDroppedAssetToSelectedSprite"
+            >
+              <section class="property-section">
+              <h3>Sprite</h3>
+              <div class="sprite-image-actions">
+                <button type="button" class="sprite-import-button" @click="spritePicker?.click()"><ImagePlus :size="13" aria-hidden="true" />Import image</button>
+                <button
+                  type="button"
+                  class="sprite-remove-button"
+                  :disabled="!selectedNode.assetId"
+                  title="Remove this image from the node and keep the project asset"
+                  @click="removeImageFromSelectedNode"
+                >
+                  <Trash2 :size="13" aria-hidden="true" />Remove image
+                </button>
+              </div>
+              <label class="property-row"><span>Texture</span>
+                <select :value="selectedNode.assetId ?? ''" @change="assignSelectedAsset">
+                  <option value="">Choose image…</option>
+                  <option v-for="asset in imageAssets" :key="asset.id" :value="asset.id">{{ asset.name }}</option>
+                </select>
+              </label>
+              <p class="sprite-section-help">Set the frame grid, trim margins on each side, and choose spacing between frames.</p>
+              <button type="button" class="sprite-cut-open-button" :disabled="!selectedNode.assetId" @click="openSpriteCutDialog">
+                <Grid2X2 :size="13" aria-hidden="true" />Cut Sprite Sheet…
+              </button>
+              <p v-if="selectedNode.assetId" class="sprite-cut-summary">
+                {{ selectedNode.columns ?? 1 }} columns × {{ selectedNode.rows ?? 1 }} rows · frame {{ (selectedNode.frame ?? 0) + 1 }}
+              </p>
+              <template v-if="selectedNode.type === 'AnimatedSprite2D'">
+                <label class="property-row"><span>Animation FPS</span><input type="number" min="1" max="60" :value="selectedNode.animationFps ?? 8" :disabled="!selectedNode.assetId" @change="updateAnimationFps" /></label>
+                <label class="sprite-play-row"><input type="checkbox" :checked="selectedNode.animationPlaying ?? false" :disabled="!selectedNode.assetId || (selectedNode.columns ?? 1) * (selectedNode.rows ?? 1) < 2" @change="updateAnimationPlaying" />Preview animation in viewport</label>
+              </template>
+              <p v-if="assetError" class="asset-error" role="alert">{{ assetError }}</p>
+              </section>
+            </Drag>
           </div>
           <div v-else class="inspector-empty">
             <div class="empty-inspector-icon">◇</div>
@@ -728,6 +1597,21 @@ onUnmounted(() => {
         </div>
       </aside>
     </div>
+    <ContextMenu
+      v-if="contextMenu"
+      :x="contextMenu.x"
+      :y="contextMenu.y"
+      :items="contextMenuItems"
+      @close="contextMenu = null"
+      @select="handleSceneContextAction"
+    />
+    <SpriteCutDialog
+      :open="spriteCutDialogOpen"
+      :asset="selectedAsset"
+      :settings="selectedSpriteFrameSettings"
+      @close="spriteCutDialogOpen = false"
+      @apply="applySpriteCutSettings"
+    />
   </main>
 </template>
 
@@ -1240,6 +2124,31 @@ onUnmounted(() => {
   padding: 5px;
 }
 
+.filesystem-drop-target {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.filesystem-drop-target :deep(.filesystem-content) {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.asset-drag-source {
+  width: 100%;
+}
+
+.asset-drag-source :deep(.asset-entry) {
+  cursor: grab;
+}
+
+.asset-drag-source :deep(.asset-entry:active) {
+  cursor: grabbing;
+}
+
 .project-path,
 .file-filter {
   display: flex;
@@ -1323,6 +2232,36 @@ onUnmounted(() => {
 
 .asset-entry:hover {
   background: #30313b;
+}
+
+.asset-entry-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.asset-delete-button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #a0a2ad;
+}
+
+.asset-delete-button:hover {
+  background: #512e36;
+  color: #ff9a9a;
 }
 
 .asset-icon {
@@ -1480,10 +2419,43 @@ onUnmounted(() => {
   background: #4c4c4c;
 }
 
+.bottom-dock-resize-handle {
+  z-index: 1;
+  flex: 0 0 8px;
+  border-top: 1px solid #34353e;
+  border-bottom: 1px solid #34353e;
+  background: #17181e;
+}
+
+.viewport-file-drop-zone {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.viewport-file-drop-zone :deep(.game-viewport) {
+  width: 100%;
+  height: 100%;
+}
+
+.sprite-file-drop-zone {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+
+.sprite-file-drop-zone :deep(.sprite-workspace-dock) {
+  width: 100%;
+  height: 100%;
+}
+
 .bottom-dock {
   display: flex;
-  height: 115px;
-  flex: 0 0 115px;
+  min-height: 100px;
+  flex: 0 0 auto;
   flex-direction: column;
   border-top: 1px solid #383941;
   background: #202127;
@@ -1491,14 +2463,16 @@ onUnmounted(() => {
 
 .bottom-tabs {
   min-height: 30px;
-  gap: 13px;
+  gap: 9px;
   padding: 0 9px;
   border-bottom: 1px solid #34353e;
+  overflow-x: auto;
 }
 
 .bottom-tabs button {
   display: inline-flex;
   height: 29px;
+  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   padding: 0 3px;
@@ -1546,6 +2520,11 @@ onUnmounted(() => {
   padding: 12px 10px;
   color: #92949f;
   font-size: 10px;
+}
+
+.sprite-workspace-dock {
+  min-height: 0;
+  flex: 1;
 }
 
 .right-dock {
@@ -1608,6 +2587,11 @@ onUnmounted(() => {
   border-bottom: 1px solid #34353e;
 }
 
+.sprite-inspector-drop-zone {
+  width: 100%;
+  min-width: 0;
+}
+
 .property-section h3,
 .settings-section h3 {
   margin: 0 0 8px;
@@ -1631,6 +2615,7 @@ onUnmounted(() => {
 
 .property-row input,
 .property-row output,
+.property-row select,
 .setting-row input[type="number"],
 .setting-row output {
   width: 55%;
@@ -1642,6 +2627,140 @@ onUnmounted(() => {
   background: #292a32;
   color: #dcdce2;
   text-align: right;
+}
+
+.property-row select {
+  text-align: left;
+}
+
+.node-visibility {
+  display: flex;
+  min-height: 27px;
+  align-items: center;
+  gap: 7px;
+  color: #a0a2ad;
+  font-size: 9px;
+}
+
+.node-visibility input {
+  accent-color: #9a84e6;
+}
+
+.node-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.node-actions button {
+  display: inline-flex;
+  min-height: 25px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 1px solid #3c3d47;
+  border-radius: 4px;
+  background: #292a32;
+  color: #dcdce2;
+  font-size: 8px;
+}
+
+.node-actions button.danger {
+  color: #ff9a9a;
+}
+
+.property-row input:disabled {
+  opacity: 0.5;
+}
+
+.sprite-image-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.sprite-import-button {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 0;
+  border: 1px solid #474252;
+  border-radius: 4px;
+  background: #302d3b;
+  color: #e2dbf4;
+  font-size: 9px;
+}
+
+.sprite-remove-button {
+  display: flex;
+  min-width: 0;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 4px;
+  border: 1px solid #554047;
+  border-radius: 4px;
+  background: #382b31;
+  color: #ffaaaa;
+  font-size: 9px;
+}
+
+.sprite-remove-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sprite-section-help {
+  margin: 4px 0 7px;
+  color: #90929e;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.sprite-cut-open-button {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  border: 1px solid #474252;
+  border-radius: 4px;
+  background: #302d3b;
+  color: #e2dbf4;
+  font-size: 9px;
+}
+
+.sprite-cut-open-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sprite-cut-summary {
+  margin: 3px 0 7px;
+  color: #a0a2ad;
+  font-size: 8px;
+}
+
+.sprite-play-row {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 7px;
+  color: #a0a2ad;
+  font-size: 9px;
+}
+
+.sprite-play-row input {
+  accent-color: #9a84e6;
 }
 
 .setting-row input[type="checkbox"] {
