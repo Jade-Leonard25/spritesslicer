@@ -687,10 +687,10 @@ function typeLabel(value) {
 <template>
   <main class="community-page">
     <header class="community-header">
-      <RouterLink class="brand" to="/studio/slicer">FrameSlice</RouterLink>
+      <RouterLink class="brand" to="/dashboard">FrameSlice</RouterLink>
       <div class="community-header-right">
         <nav aria-label="Dashboard navigation">
-          <RouterLink to="/studio/slicer">Dashboard</RouterLink>
+          <RouterLink to="/dashboard">Dashboard</RouterLink>
           <RouterLink class="active-link" to="/community">Community</RouterLink>
           <RouterLink class="report-link" to="/feedback">Report a problem</RouterLink>
         </nav>
@@ -790,7 +790,7 @@ function typeLabel(value) {
                   <strong>{{ user.name }}</strong>
                   <small>{{ user.email }}</small>
                 </div>
-                <RouterLink class="portal-menu-item" role="menuitem" to="/studio/slicer" @click="accountMenuOpen = false">
+                <RouterLink class="portal-menu-item" role="menuitem" to="/dashboard" @click="accountMenuOpen = false">
                   <UserRound :size="15" aria-hidden="true" />Open studio
                 </RouterLink>
                 <button type="button" class="portal-menu-item" role="menuitem" @click="signOut">

@@ -88,10 +88,10 @@ async function submitFeedback() {
 <template>
   <main class="feedback-page">
     <header class="feedback-page-header">
-      <RouterLink class="brand" to="/studio/slicer">FrameSlice</RouterLink>
+      <RouterLink class="brand" to="/dashboard">FrameSlice</RouterLink>
       <nav aria-label="Dashboard navigation">
         <RouterLink to="/community">Community</RouterLink>
-        <RouterLink to="/studio/slicer">Dashboard</RouterLink>
+        <RouterLink to="/dashboard">Dashboard</RouterLink>
       </nav>
     </header>
 

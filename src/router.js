@@ -4,6 +4,7 @@ import Community from "./views/CommunityView.vue";
 import Feedback from "./views/FeedbackView.vue";
 import LegalPageView from "./views/LegalPageView.vue";
 import LoginView from "./views/LoginView.vue";
+import Main from "./views/Main.vue";
 import RegisterView from "./views/RegisterView.vue";
 import StudioView from "./views/StudioView.vue";
 import {
@@ -13,6 +14,7 @@ import {
 } from "./lib/dashboardSession.js";
 
 const workspacePaths = new Set([
+  "/dashboard",
   "/studio/slicer",
   "/studio/sprite",
   "/studio/animation",
@@ -21,7 +23,7 @@ const workspacePaths = new Set([
   "/studio/game-engine",
 ]);
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL || "https://dashboard-spriteslicer.onrender.com").replace(/\/$/, "");
+const SITE_URL = (import.meta.env.VITE_SITE_URL || "https://spritesslicer.dashboard-slicer.workers.dev").replace(/\/$/, "");
 
 function setMeta(name, content, attribute = "name") {
   let meta = document.head.querySelector(`meta[${attribute}="${name}"]`);
@@ -36,7 +38,22 @@ function setMeta(name, content, attribute = "name") {
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", redirect: "/studio/slicer" },
+    {
+      path: "/",
+      name: "home",
+      component: Main,
+      meta: {
+        title: "FrameSlice - Pixel Art and Sprite Studio",
+        description: "Slice sprite sheets, draw pixel art, animate frames, and build game worlds with FrameSlice.",
+        robots: "index, follow",
+      },
+    },
+    {
+      path: "/dashboard",
+      name: "dashboard",
+      component: StudioView,
+      meta: { robots: "noindex, nofollow" },
+    },
     { path: "/login", name: "login", component: LoginView, meta: { robots: "noindex, nofollow" } },
     { path: "/register", name: "register", component: RegisterView, meta: { robots: "noindex, nofollow" } },
     {
@@ -56,6 +73,16 @@ const router = createRouter({
       meta: {
         title: "Terms of Service - FrameSlice",
         description: "Terms for using FrameSlice creative tools, accounts, and community features.",
+        robots: "index, follow",
+      },
+    },
+    {
+      path: "/documentation",
+      name: "documentation",
+      component: () => import("./views/DocumentationView.vue"),
+      meta: {
+        title: "Documentation - FrameSlice",
+        description: "Guides for using the FrameSlice sprite, animation, map, and image tools.",
         robots: "index, follow",
       },
     },
@@ -136,11 +163,12 @@ router.beforeEach(async (to) => {
       const allowedReturnTo =
         typeof returnTo === "string" &&
         (workspacePaths.has(returnTo) ||
+          returnTo === "/dashboard" ||
           returnTo === "/community" ||
           returnTo.startsWith("/community?") ||
           returnTo === "/feedback");
       return {
-        path: allowedReturnTo ? returnTo : "/studio/slicer",
+        path: allowedReturnTo ? returnTo : "/dashboard",
         replace: true,
       };
     } catch (error) {

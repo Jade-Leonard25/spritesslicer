@@ -14,7 +14,7 @@ export function useAccount({
   notify,
 }) {
   function signIn() {
-    beginDashboardSignIn("login", router.currentRoute.value.fullPath || "/studio/slicer");
+    beginDashboardSignIn("login", router.currentRoute.value.fullPath || "/dashboard");
   }
 
   async function signOut() {

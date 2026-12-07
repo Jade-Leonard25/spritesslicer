@@ -84,7 +84,7 @@ export function consumeDashboardReturnTo() {
   return returnTo;
 }
 
-export function beginDashboardSignIn(route = "login", returnTo = "/studio/slicer") {
+export function beginDashboardSignIn(route = "login", returnTo = "/dashboard") {
   sessionStorage.setItem(returnToKey, returnTo);
   window.location.assign(route === "signup" ? "/register" : "/login");
 }
