@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { ArrowLeft, ArrowRight, Gamepad2, Grid2X2, Image, Layers, Map, MessageCircle, Palette, Save, Search, Sparkles, Users } from "@lucide/vue";
+import { useRoute } from "vue-router";
 import { NODE_CATALOG } from "../gameEngine/nodeCatalog.js";
 import {
   EDITOR_IMPLEMENTED_METHODS,
@@ -22,6 +23,7 @@ const guides = [
 
 const nodeQuery = ref("");
 const nodeCategory = ref("all");
+const route = useRoute();
 const nodeCategories = computed(() => [...new Set(NODE_CATALOG.map((node) => node.category))]);
 const documentedNodes = computed(() => {
   const query = nodeQuery.value.trim().toLowerCase();
@@ -39,6 +41,23 @@ const documentedNodes = computed(() => {
     return searchable.includes(query);
   });
 });
+
+async function openNodeFromHash() {
+  const hash = route.hash.startsWith("#node-") ? route.hash.slice(1) : "";
+  if (!hash) return;
+
+  nodeQuery.value = "";
+  nodeCategory.value = "all";
+  await nextTick();
+
+  const card = document.getElementById(hash);
+  if (!(card instanceof HTMLDetailsElement)) return;
+  card.open = true;
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+onMounted(openNodeFromHash);
+watch(() => route.hash, openNodeFromHash);
 </script>
 
 <template>
@@ -148,7 +167,12 @@ const documentedNodes = computed(() => {
           <p class="node-result-count">Showing {{ documentedNodes.length }} of {{ NODE_CATALOG.length }} node types</p>
 
           <div class="node-reference-list">
-            <details v-for="node in documentedNodes" :key="node.type" class="node-reference-card">
+            <details
+              v-for="node in documentedNodes"
+              :id="`node-${node.type}`"
+              :key="node.type"
+              class="node-reference-card"
+            >
               <summary>
                 <strong>{{ node.type }}</strong>
                 <span>{{ node.category }}</span>

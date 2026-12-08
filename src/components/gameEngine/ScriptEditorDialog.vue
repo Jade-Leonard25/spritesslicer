@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { Code2, Link2, Save, Unlink, X } from "@lucide/vue";
+import { BookOpen, Code2, Link2, Save, Unlink, X } from "@lucide/vue";
 import Dialog from "../ui/Dialog.vue";
+import Button from "../ui/Button.vue";
 
 export interface ScriptAnimationTarget {
   id: number;
@@ -12,6 +13,7 @@ export interface ScriptAnimationTarget {
 const props = defineProps<{
   open: boolean;
   nodeName: string;
+  nodeType?: string;
   fileName: string;
   source: string;
   generatedImports: string;
@@ -53,9 +55,22 @@ watch(
         <h2><Code2 :size="17" aria-hidden="true" />{{ fileName }}</h2>
         <p>Script attached to <strong>{{ nodeName }}</strong> · JavaScript is saved but not executed.</p>
       </div>
-      <button type="button" class="script-close-button" aria-label="Close script editor" @click="emit('close')">
-        <X :size="16" aria-hidden="true" />
-      </button>
+      <div class="script-header-actions">
+        <RouterLink
+          v-if="nodeType"
+          :to="{ path: '/documentation', hash: `#node-${nodeType}` }"
+          custom
+          v-slot="{ navigate }"
+        >
+          <Button size="sm" variant="outline" type="button" @click="navigate">
+            <BookOpen :size="13" aria-hidden="true" />
+            Official Documentation
+          </Button>
+        </RouterLink>
+        <button type="button" class="script-close-button" aria-label="Close script editor" @click="emit('close')">
+          <X :size="16" aria-hidden="true" />
+        </button>
+      </div>
     </header>
 
     <section class="script-connections">
@@ -143,6 +158,12 @@ watch(
   margin: 0;
   color: #eceaf3;
   font-size: 15px;
+}
+
+.script-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .script-dialog-header p,
