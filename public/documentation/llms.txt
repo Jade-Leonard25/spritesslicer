@@ -1,0 +1,46 @@
+# FrameSlice documentation
+
+> This page provides an AI-readable guide to FrameSlice's user-facing features and their current scope. The interactive documentation and searchable node reference are available at [Documentation](https://spritesslicer.dashboard-slicer.workers.dev/documentation).
+
+## Image slicer
+
+Open a PNG, JPG/JPEG, WEBP, or BMP sprite sheet, set a row-and-column grid or adjust slice guides, review the frames, and export slices as PNG or JPG. Slicer images must be under 64 MB and no larger than 4096 × 4096 pixels or 16,777,216 total pixels. `.slc` projects are JSON documents that include source image data and slicing settings.
+
+## Sprite creator
+
+Draw on a transparent 16 × 16, 32 × 32, or 64 × 64 canvas. Available tools include pencil, eraser, fill, eyedropper, mirrored drawing, a saved color palette, and undo/redo. Save a draft on the current device or export a transparent PNG.
+
+## Sprite animator
+
+Use included slicer frames, reorder frames, preview playback, set frame durations from 40 to 1000 ms, and export a horizontal PNG spritesheet. Up to 120 frames are supported.
+
+## Map creator
+
+Import a tile atlas, choose its tile dimensions, select individual or rectangular tile regions, and paint with paint, erase, fill, and sample tools. Maps support up to 500 × 500 cells and 64 layers; tile dimensions range from 1 to 512 pixels. The isometric preview is read-only. Save `.slcmap` projects or export the top-down map as PNG.
+
+## Background remover
+
+Remove a flat background connected to the image edges by adjusting color tolerance and alpha cutoff; optionally trim dark fringe. Matching colors enclosed by the artwork are preserved. Export the result as a transparent PNG.
+
+## 2D Game Engine
+
+- Open a `.scene.json` or create a root node, then add child nodes in the scene tree.
+- Import images through the FileSystem panel, drag them into the viewport or onto a scene node, and assign textures to `Sprite2D` or `AnimatedSprite2D`.
+- Cut sprite sheets with configurable rows, columns, selected frame, margins, and spacing. Uneven pixel divisions distribute their remainder across frames.
+- Preview animated sprites and keyboard movement while **Run Scene** is active. Add a `CharacterController2D` as a child of a `CharacterBody2D` and configure keys and speed in the Inspector.
+- Scenes can be exported as portable Scene JSON bundles that include referenced images and scripts. Opening a bundle restores bundled images to the browser's project asset library.
+- Node JavaScript scripts can be edited and saved, but are not executed by the editor.
+- The catalog includes 107 Godot-style node types. Most type-specific APIs are reference metadata, not implemented runtime features. Functions marked **Editor action** are wired to scene-tree operations.
+- Tile-map node types in the catalog do not imply native tile-map runtime behavior in the 2D Game Engine. Use Map creator for tile-map editing.
+
+## Storage and privacy
+
+Image processing and exports happen on the device. Sprite drafts, palettes, editor state, and imported engine image assets are stored in browser storage. Community posts are public; submitting reports, liking posts, and replying require sign-in. Account and community features use the FrameSlice service API. See the [Privacy Policy](https://spritesslicer.dashboard-slicer.workers.dev/privacy-policy) and [Terms of Service](https://spritesslicer.dashboard-slicer.workers.dev/terms-of-service).
+
+## Related pages
+
+- [FrameSlice home](https://spritesslicer.dashboard-slicer.workers.dev/)
+- [Interactive documentation and node reference](https://spritesslicer.dashboard-slicer.workers.dev/documentation)
+- [Community](https://spritesslicer.dashboard-slicer.workers.dev/community)
+- [Root llms.txt index](https://spritesslicer.dashboard-slicer.workers.dev/llms.txt)
+- [Full public-site text](https://spritesslicer.dashboard-slicer.workers.dev/llms-full.txt)

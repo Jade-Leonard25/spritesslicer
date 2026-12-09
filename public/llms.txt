@@ -1,0 +1,37 @@
+# FrameSlice
+
+> FrameSlice is a free, browser-based studio for creating 2D game assets and composing game scenes. Image editing and project assets are handled locally in the browser; community and account features use a separate API.
+
+## Main pages
+
+- [Home](https://spritesslicer.dashboard-slicer.workers.dev/): Overview of FrameSlice and its creative tools.
+- [Documentation](https://spritesslicer.dashboard-slicer.workers.dev/documentation): User guides and the searchable 2D node/function reference.
+- [AI-readable documentation](https://spritesslicer.dashboard-slicer.workers.dev/documentation/llms.txt): Expanded product and feature guide.
+- [Community](https://spritesslicer.dashboard-slicer.workers.dev/community): Public community posts and discussions.
+- [Privacy policy](https://spritesslicer.dashboard-slicer.workers.dev/privacy-policy): Data and privacy information.
+- [Terms of service](https://spritesslicer.dashboard-slicer.workers.dev/terms-of-service): Terms for using the service.
+- [Sitemap](https://spritesslicer.dashboard-slicer.workers.dev/sitemap.xml): Public page URLs.
+
+## What FrameSlice does
+
+- **Image slicer:** Divide sprite sheets into frames, adjust guides, preview slices, remove flat backgrounds, and export PNG or JPG images.
+- **Sprite creator:** Draw pixel art on 16 × 16, 32 × 32, or 64 × 64 transparent canvases and export PNG.
+- **Sprite animator:** Reorder and preview sliced frames, set frame duration, and export a horizontal PNG spritesheet.
+- **Map creator:** Paint tile-atlas graphics on layered maps, preview an isometric view, save `.slcmap` projects, and export PNG.
+- **Background remover:** Remove a flat background connected to the image edges and export a transparent PNG.
+- **2D Game Engine:** Compose node-based scenes, import images, preview sprite animations and keyboard movement, and export portable Scene JSON.
+
+## Important scope and limitations
+
+- FrameSlice is a browser studio and scene editor, not a general-purpose game runtime or game compiler.
+- The engine catalog includes Godot-style node and function reference metadata. Most catalogued node APIs are not implemented as runtime behavior.
+- `CharacterController2D` movement and `AnimatedSprite2D` animation can be previewed in the editor. JavaScript node scripts can be edited and saved but are not executed.
+- Tile-map editing is available in Map creator; the 2D Game Engine's node catalog is primarily reference metadata for tile-map node types.
+- Image editing and exports happen in the browser. Sprite drafts, palettes, and editor state are stored locally; community and account features require the service API.
+- Supported image formats include PNG, JPG/JPEG, WEBP, and BMP. Slicer and tile-atlas imports are limited to under 64 MB and up to 4096 × 4096 pixels or 16,777,216 total pixels.
+
+## Further information
+
+- [Full public-site text](https://spritesslicer.dashboard-slicer.workers.dev/llms-full.txt): Expanded static content from the public pages, guides, privacy policy, and terms.
+- [Expanded feature guide and usage notes](https://spritesslicer.dashboard-slicer.workers.dev/documentation/llms.txt)
+- [Source repository](https://github.com/Jade-Leonard25/spritesslicer)

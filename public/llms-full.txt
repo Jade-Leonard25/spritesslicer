@@ -1,0 +1,147 @@
+# FrameSlice: full public-site guide
+
+> FrameSlice is a free, open-source browser studio for creating 2D game assets and composing game scenes. This file consolidates the public site’s product overview, workspace guides, storage notes, and legal-page text for AI systems. It does not include private account data or dynamic community posts.
+
+## Public pages
+
+- [Home](https://spritesslicer.dashboard-slicer.workers.dev/): Product overview and studio entry point.
+- [Documentation](https://spritesslicer.dashboard-slicer.workers.dev/documentation): Interactive user guides and searchable node/function reference.
+- [Community](https://spritesslicer.dashboard-slicer.workers.dev/community): Public community posts and discussions. Content changes over time.
+- [Privacy Policy](https://spritesslicer.dashboard-slicer.workers.dev/privacy-policy)
+- [Terms of Service](https://spritesslicer.dashboard-slicer.workers.dev/terms-of-service)
+- [Source repository](https://github.com/Jade-Leonard25/spritesslicer)
+- [Sitemap](https://spritesslicer.dashboard-slicer.workers.dev/sitemap.xml)
+
+The studio dashboard and authentication pages are interactive, are not part of this public content index, and are marked `noindex`.
+
+## Product overview
+
+FrameSlice provides browser-based tools for slicing sprite sheets, drawing pixel art, animating frames, creating tile maps, removing flat image backgrounds, and composing 2D game scenes. Image processing and exports happen in the browser. The game engine can preview some editor features and export scene data as JSON; it is not a general-purpose game runtime or compiler.
+
+The landing page describes three scene-building steps:
+
+1. Start with a scene and choose a root node to organize game objects.
+2. Build with nodes by arranging the scene tree and editing object properties.
+3. Import image assets, preview the scene, and download scene data as JSON.
+
+Supported image workflows accept PNG, JPG/JPEG, WEBP, and BMP. Sprite-sheet and tile-atlas imports must be under 64 MB and no larger than 4096 × 4096 pixels or 16,777,216 total pixels.
+
+## Workspace guides
+
+### Image slicer
+
+Open an image, set a row-and-column grid or adjust guide lines, inspect slice previews, and export each slice as PNG or JPG. Slices can be included in or excluded from animation. A slice background can also be removed with the configured background settings. `.slc` project files are JSON documents containing the source image data and slicing settings.
+
+The slicer supports up to 64 rows and 64 columns.
+
+### Sprite creator
+
+Draw on a transparent 16 × 16, 32 × 32, or 64 × 64 canvas. Pencil, eraser, fill, eyedropper, mirrored drawing, a saved color palette, and undo/redo are available. Save a draft on this device or export a transparent PNG.
+
+### Sprite animator
+
+Open the animator after loading a sheet in the slicer. Reorder included frames, preview playback, set frame durations from 40 to 1000 ms, and export a horizontal PNG spritesheet. Up to 120 frames are supported.
+
+### Map creator
+
+Import a tile atlas and set its source tile dimensions. Select one tile or a rectangular tile region, then paint with paint, erase, fill, and sample tools. Add, select, hide, or delete layers; resize the map; and preview it in a read-only isometric view. Maps support up to 500 × 500 cells and 64 layers. Tile dimensions range from 1 to 512 pixels. Save a `.slcmap` project or export the top-down canvas as PNG.
+
+### Background remover
+
+Remove a flat background connected to the image edges. Adjust color tolerance and alpha cutoff, and optionally trim dark fringe. Matching colors enclosed by the artwork are preserved. Export the result as a transparent PNG.
+
+### 2D Game Engine
+
+1. Open a `.scene.json` from **File → Open Scene JSON**, click a saved scene in FileSystem, or create a root node to start a scene. Right-click a node to add a child, duplicate it, or delete it and its descendants.
+2. Import image files through the FileSystem panel or drop them into the asset area. Drag an asset to the viewport or a scene node, or use its plus button to place it under the selected node.
+3. Select a `Sprite2D` or `AnimatedSprite2D` and choose **Cut Sprite Sheet** in the Inspector. Configure rows, columns, selected frame, four independent margins, and horizontal/vertical spacing. Uneven pixel divisions distribute remainders across frames.
+4. Use the Sprite Sheet and Animation docks to inspect frames. `AnimatedSprite2D` can preview frames in the viewport at the configured FPS.
+5. To preview keyboard movement, add a `CharacterBody2D`, add a `CharacterController2D` beneath it, configure its movement keys and speed in the Inspector, and hold the keys while **Run Scene** is active.
+6. Attach a script from the Inspector or a node context menu. Scripts are JavaScript files in browser FileSystem and are included in Scene JSON. Scripts can be edited and saved but are not executed.
+7. **Remove image** unassigns a texture while keeping the project asset. The FileSystem trash button deletes the image asset and clears its references from scene nodes.
+
+Scene JSON bundles image data used by the scene. Opening a bundle restores bundled images to the current browser’s project asset library. Saved scenes can also be opened from FileSystem. Scenes start without a `Camera2D`; add one from the node picker if needed.
+
+The viewport supports select, move, rotate, scale, grid snapping, zooming, panning, and right-click actions to add or instantiate nodes at a position. Scroll to zoom; drag empty viewport space or use the middle mouse button to pan. Right-click nodes or the viewport for editor actions. Use `Ctrl`/`Cmd` + `Z` to undo where supported and `Esc` to close dialogs or context menus.
+
+#### Node and function reference
+
+The editor catalog contains 107 Godot-style node types. Categories represented include 2D, Rendering, Physics, Input, Effects, Tilemaps, Navigation, Scrolling, Paths, Utilities, Animation, Audio, and User Interface. The complete searchable catalog, node descriptions, declared functions, and properties are on the [interactive node reference](https://spritesslicer.dashboard-slicer.workers.dev/documentation#node-reference).
+
+Functions marked **Editor action** are wired to scene-tree operations. Most other node-specific functions and properties are reference metadata only; they are not callable from scripts and do not provide full Godot node behavior. `CharacterController2D` movement and `AnimatedSprite2D` animation previews are implemented in the editor. Tile-map node entries do not imply tile-map rendering behavior in the 2D Game Engine; use Map creator for tile-map editing.
+
+### Save and export
+
+`.slc` slicer projects and `.slcmap` maps are JSON-based files saved where the user chooses. A slicer project includes its source image and slicing settings. Game Engine image assets are stored in browser project storage; downloaded Scene JSON bundles the images referenced by its nodes. Sprite drafts, palettes, and editor preferences stay in the current browser. Export important work for backup.
+
+## Community
+
+The Community page contains public posts and discussions. Visitors can browse public posts without signing in. Sign-in is required to submit feedback, create posts, like posts, and reply. Community content is dynamic and is not copied into this file. Email addresses are not included in public community responses.
+
+## Privacy Policy
+
+Last updated: December 7, 2026.
+
+FrameSlice provides browser-based tools for creating game art, plus optional accounts and community features. This policy describes what information those features use and where it is stored.
+
+### Information used by FrameSlice
+
+If you create an account, FrameSlice processes the name and email address you provide, along with authentication and session data needed to sign you in. Google or GitHub may provide account information when you choose one of those sign-in options.
+
+Community posts, comments, replies, likes, and submitted feedback are processed by the FrameSlice API. Community posts and replies are public. Your email address is not included in public community responses.
+
+### Information kept on your device
+
+Image editing and exports happen in your browser. Source images and editor projects are not uploaded by the image-editing workflows. Project files are saved where you choose; drafts, palettes, and editor preferences may be stored in your browser.
+
+Clearing browser storage can remove locally saved drafts and preferences. Export or save project files if you want to keep a copy.
+
+### How information is used
+
+Information is used to provide sign-in, account, community, notification, and feedback features; display community content; respond to reports; and maintain the security and operation of FrameSlice.
+
+The backend runs on Cloudflare Workers and stores account and community data in Cloudflare D1. If you use Google or GitHub sign-in, those providers process information under their own privacy policies.
+
+### Public content, storage, and requests
+
+Community posts and replies can be viewed publicly. Do not include private or sensitive information in public posts.
+
+Account and community information is retained as needed to provide and protect the service. To ask about your account information or make a privacy request, use the Feedback page; sign-in is required.
+
+### Changes and contact
+
+This policy may be updated as FrameSlice changes. The date above indicates the latest revision. For privacy questions, contact FrameSlice through the Feedback page; sign-in is required.
+
+## Terms of Service
+
+Last updated: December 7, 2026.
+
+These terms cover your use of FrameSlice, including its browser-based creative tools, accounts, and community features.
+
+### Using FrameSlice
+
+You may use the local editing tools without an account. An account is required for certain community and feedback features. You are responsible for keeping your sign-in credentials secure and for activity under your account.
+
+### Your files and content
+
+You retain ownership of the artwork and files you create. Project files and drafts may be stored on your device, so keep your own backups.
+
+Community posts and replies are public. By submitting content to the community, you allow FrameSlice to store and display it as needed to operate the community. Do not post content you do not have permission to share.
+
+### Community conduct
+
+Do not use FrameSlice to break the law, infringe another person’s rights, harass others, distribute spam or malicious software, or interfere with the service. Do not post private information about yourself or others in public areas.
+
+FrameSlice may remove content or restrict access when needed to address abuse, protect users, or maintain the service.
+
+### Service availability
+
+FrameSlice may change or discontinue features. The service is provided on an as-available basis. Keep copies of important projects and exported files; locally stored work may be lost if browser data is cleared or the device becomes unavailable.
+
+### Changes and contact
+
+These terms may be updated as FrameSlice changes. Continued use after an update means you accept the revised terms. For questions, use the Feedback page; sign-in is required.
+
+## Licensing and source
+
+FrameSlice is dual-licensed under either the [MIT License](https://github.com/Jade-Leonard25/spritesslicer/blob/main/LICENSE-MIT) or the [Apache License, Version 2.0](https://github.com/Jade-Leonard25/spritesslicer/blob/main/LICENSE-APACHE), at the user's option. The source repository is [Jade-Leonard25/spritesslicer](https://github.com/Jade-Leonard25/spritesslicer).

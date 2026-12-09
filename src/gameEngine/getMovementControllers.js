@@ -9,8 +9,19 @@ export function getMovementControllers(context) {
       const parent = graph.nodeById.get(parentId);
       if (!parent) return [];
       if (parent.type === "CharacterBody2D") {
+        let target = parent;
+        let ancestorId = parent.parentId;
+        while (ancestorId !== null) {
+          const ancestor = graph.nodeById.get(ancestorId);
+          if (!ancestor) break;
+          if (ancestor.type === "Sprite2D" || ancestor.type === "AnimatedSprite2D") {
+            target = ancestor;
+            break;
+          }
+          ancestorId = ancestor.parentId;
+        }
         return [{
-          targetId: String(parent.id),
+          targetId: String(target.id),
           moveUp: node.moveUp ?? "w",
           moveDown: node.moveDown ?? "s",
           moveLeft: node.moveLeft ?? "a",
