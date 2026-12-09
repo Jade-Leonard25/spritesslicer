@@ -55,6 +55,7 @@ let sceneWaiters: Array<{
   resolve: (scene: EmptyEditorScene) => void;
   reject: (error: Error) => void;
 }> = [];
+const pendingImagePreviewFrames = new Map<string, number | null>();
 
 function waitForEmptyScene(): Promise<EmptyEditorScene> {
   if (emptyScene) return Promise.resolve(emptyScene);
@@ -119,6 +120,14 @@ function setImageAnimation(
   emptyScene?.setImageAnimation(id, settings);
 }
 
+function setImagePreviewFrame(id: string, frame: number | null): void {
+  if (!emptyScene) {
+    pendingImagePreviewFrames.set(id, frame);
+    return;
+  }
+  emptyScene.setImagePreviewFrame(id, frame);
+}
+
 function setNodeVisible(id: string, visible: boolean): void {
   emptyScene?.setNodeVisible(id, visible);
 }
@@ -181,6 +190,7 @@ defineExpose({
   setNodeTransform,
   setImageFrame,
   setImageAnimation,
+  setImagePreviewFrame,
   setNodeVisible,
   setMovementControllers,
   setToolMode,
@@ -326,6 +336,10 @@ onMounted(async () => {
       scene.setToolMode(props.toolMode);
       scene.setSnapToGrid(props.snapToGrid);
       scene.setRunning(props.running);
+      for (const [id, frame] of pendingImagePreviewFrames) {
+        scene.setImagePreviewFrame(id, frame);
+      }
+      pendingImagePreviewFrames.clear();
     }
     sceneManager.setScene(scene);
     if (scene instanceof EmptyEditorScene) {
@@ -357,6 +371,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   disposed = true;
+  pendingImagePreviewFrames.clear();
   for (const waiter of sceneWaiters) {
     waiter.reject(new Error("The game viewport has been disposed."));
   }

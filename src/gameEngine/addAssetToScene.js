@@ -39,6 +39,12 @@ export async function addAssetToScene(context, asset) {
     };
     await context.assignImageToNode(node, asset);
     context.nodes.value.push(node);
+    try {
+      await context.syncNodeScriptParents([parent.id]);
+    } catch (error) {
+      context.assetError.value = error instanceof Error ? error.message : "Could not update the parent script imports.";
+      context.log(`Sprite was added, but its parent script could not be updated: ${context.assetError.value}`);
+    }
     context.selectedNodeId.value = node.id;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not add this asset to the scene.";

@@ -68,6 +68,11 @@ import { NODE_CATALOG, NODE_COMPONENTS, NODE_DEFINITIONS } from "./nodeCatalog.j
 import { NODE_DESCRIPTIONS } from "./nodeDocumentation.js";
 import { getGeneratedImports as getGeneratedImportsAction } from "./getGeneratedImports.js";
 import { saveNodeScriptFile as saveNodeScriptFileAction } from "./saveNodeScriptFile.js";
+import {
+  syncNodeScript as syncNodeScriptAction,
+  syncNodeScriptParents as syncNodeScriptParentsAction,
+  syncProjectNodeImports as syncProjectNodeImportsAction,
+} from "./syncNodeScript.js";
 import { openNodeScript as openNodeScriptAction } from "./openNodeScript.js";
 import { openScriptAsset as openScriptAssetAction } from "./openScriptAsset.js";
 import { saveNodeScript as saveNodeScriptAction } from "./saveNodeScript.js";
@@ -112,6 +117,7 @@ import { duplicateSelectedNode as duplicateSelectedNodeAction } from "./duplicat
 import { deleteSelectedNode as deleteSelectedNodeAction } from "./deleteSelectedNode.js";
 import { mountSceneNodes as mountSceneNodesAction } from "./mountSceneNodes.js";
 import { replaceSceneNodes as replaceSceneNodesAction } from "./replaceSceneNodes.js";
+import { restoreSceneFromScripts as restoreSceneFromScriptsAction } from "./restoreSceneFromScripts.js";
 import { loadSceneBlob as loadSceneBlobAction } from "./loadSceneBlob.js";
 import { openSceneInNewTab as openSceneInNewTabAction } from "./openSceneInNewTab.js";
 import { openSceneFile as openSceneFileAction } from "./openSceneFile.js";
@@ -270,6 +276,7 @@ interface EditorViewport {
   ): void;
   setImageFrame(id: string, settings: SpriteFrameSettings): void;
   setImageAnimation(id: string, settings: { playing: boolean; fps: number }): void;
+  setImagePreviewFrame(id: string, frame: number | null): void;
   setNodeVisible(id: string, visible: boolean): void;
   setMovementControllers(controllers: MovementControllerConfig[]): void;
   setToolMode(mode: ViewportTool): void;
@@ -395,6 +402,7 @@ const editingScriptNodeType = computed<string>(bindAction(getEditingScriptNodeTy
 computedActionContext.editingScriptNodeType = editingScriptNodeType;
 const scriptActionContext: Record<string, unknown> = {
   nodes,
+  assets,
   assetError,
   selectedNodeId,
   editingScriptNodeId,
@@ -402,6 +410,7 @@ const scriptActionContext: Record<string, unknown> = {
   standaloneScriptSource,
   scriptSaving,
   scriptEditorOpen,
+  fileSystemPanel,
   editingScriptNode,
   editingScriptAsset,
   nodeScriptFileName,
@@ -410,14 +419,17 @@ const scriptActionContext: Record<string, unknown> = {
   maxNodeScriptBytes: MAX_NODE_SCRIPT_BYTES,
   getProjectAsset,
   saveProjectAsset,
-  refreshAssets,
-  recordHistory,
-  log,
 };
 const getGeneratedImports = bindAction(getGeneratedImportsAction, scriptActionContext);
 scriptActionContext.getGeneratedImports = getGeneratedImports;
 const saveNodeScriptFile = bindAction(saveNodeScriptFileAction, scriptActionContext);
 scriptActionContext.saveNodeScriptFile = saveNodeScriptFile;
+const syncProjectNodeImports = bindAction(syncProjectNodeImportsAction, scriptActionContext);
+scriptActionContext.syncProjectNodeImports = syncProjectNodeImports;
+const syncNodeScript = bindAction(syncNodeScriptAction, scriptActionContext);
+scriptActionContext.syncNodeScript = syncNodeScript;
+const syncNodeScriptParents = bindAction(syncNodeScriptParentsAction, scriptActionContext);
+scriptActionContext.syncNodeScriptParents = syncNodeScriptParents;
 const openNodeScript = bindAction(openNodeScriptAction, scriptActionContext);
 scriptActionContext.openNodeScript = openNodeScript;
 const openScriptAsset = bindAction(openScriptAssetAction, scriptActionContext);
@@ -438,13 +450,12 @@ const sceneTabActionContext: Record<string, unknown> = {
   sceneSwitching,
   selectedNodeId,
   gameViewport,
+  syncProjectNodeImports,
   nodePickerScope,
   nodePlacementWorld,
   isPlaying,
   assetError,
   getNextSceneTabId: allocateSceneTabId,
-  recordHistory,
-  log,
 };
 const cloneSceneNodes = cloneSceneNodesAction;
 sceneTabActionContext.cloneSceneNodes = cloneSceneNodes;
@@ -538,6 +549,8 @@ const refreshAssets = bindAction(refreshAssetsAction, editorActionContext);
 editorActionContext.refreshAssets = refreshAssets;
 const recordHistory = bindAction(recordHistoryAction, editorActionContext);
 editorActionContext.recordHistory = recordHistory;
+Object.assign(scriptActionContext, { refreshAssets, recordHistory, log });
+Object.assign(sceneTabActionContext, { recordHistory, log });
 const openNodePicker = bindAction(openNodePickerAction, editorActionContext);
 editorActionContext.openNodePicker = openNodePicker;
 const closeNodePicker = bindAction(closeNodePickerAction, editorActionContext);
@@ -602,11 +615,13 @@ Object.assign(editorActionContext, {
 
 const sceneIoContext: Record<string, unknown> = {
   nodes,
+  nodeDefinitions: NODE_DEFINITIONS,
   gameViewport,
   assetError,
   selectedNodeId,
   selectedNode,
   isPlaying,
+  sceneSwitching,
   pendingNodeRegistrations,
   pendingInstantiationPosition,
   pendingInstantiationParentId,
@@ -627,6 +642,9 @@ const sceneIoContext: Record<string, unknown> = {
   refreshAssets,
   getSpriteFrameSettings,
   saveNodeScriptFile,
+  syncProjectNodeImports,
+  syncNodeScript,
+  syncNodeScriptParents,
   currentNextNodeId: currentNodeId,
   nextNodeId: allocateNodeId,
   setNextNodeId: setNodeId,
@@ -635,12 +653,23 @@ const sceneIoContext: Record<string, unknown> = {
   log,
   newScene,
   closeSceneTab,
+  saveActiveTabSnapshot,
 };
 const mountSceneNodes = bindAction(mountSceneNodesAction, sceneIoContext);
 sceneIoContext.mountSceneNodes = mountSceneNodes;
 const replaceSceneNodes = bindAction(replaceSceneNodesAction, sceneIoContext);
 sceneIoContext.replaceSceneNodes = replaceSceneNodes;
 sceneTabActionContext.replaceSceneNodes = replaceSceneNodes;
+const restoreSceneFromScripts = bindAction(restoreSceneFromScriptsAction, sceneIoContext);
+async function openProjectFolderScene(folderId: string): Promise<void> {
+  try {
+    await restoreSceneFromScripts(folderId);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not open this project scene.";
+    assetError.value = message;
+    log(`Project scene open failed: ${message}`);
+  }
+}
 const loadSceneBlob = bindAction(loadSceneBlobAction, sceneIoContext);
 sceneIoContext.loadSceneBlob = loadSceneBlob;
 const openSceneInNewTab = bindAction(openSceneInNewTabAction, sceneIoContext);
@@ -685,6 +714,10 @@ const nodeActionContext: Record<string, unknown> = {
   recordHistory,
   getSpriteFrameSettings,
   saveNodeScriptFile,
+  syncNodeScript,
+  syncNodeScriptParents,
+  syncProjectNodeImports,
+  defaultNodeScript,
   mountSceneNodes,
   sortSceneTree,
   deleteProjectAsset,
@@ -709,6 +742,7 @@ const assetActionContext: Record<string, unknown> = {
   nodes,
   assets,
   selectedNode,
+  selectedNodeId,
   selectedNodeIsSprite,
   assetError,
   gameViewport,
@@ -727,10 +761,25 @@ const assetActionContext: Record<string, unknown> = {
   createRoot,
   ensureNodeRegistered,
   saveNodeScriptFile,
+  syncNodeScript,
+  syncNodeScriptParents,
+  syncProjectNodeImports,
   openScriptAsset,
   openSceneInNewTab,
 };
 const deleteAsset = bindAction(deleteAssetAction, assetActionContext);
+async function deleteAssetsFromProject(assetsToDelete: AssetMetadata[]): Promise<string[]> {
+  const failures: string[] = [];
+  for (const asset of assetsToDelete) {
+    assetError.value = "";
+    await deleteAsset(asset);
+    if (assetError.value) failures.push(`${asset.name}: ${assetError.value}`);
+  }
+  assetError.value = failures.length
+    ? `Some files could not be deleted: ${failures.join("; ")}`
+    : "";
+  return failures;
+}
 const isImageFile = isImageFileAction;
 assetActionContext.isImageFile = isImageFile;
 const storeImageFile = bindAction(storeImageFileAction, assetActionContext);
@@ -786,6 +835,7 @@ const reparentNode = bindAction(reparentNodeAction, nodeActionContext);
 const duplicateSelectedNode = bindAction(duplicateSelectedNodeAction, nodeActionContext);
 const deleteSelectedNode = bindAction(deleteSelectedNodeAction, nodeActionContext);
 nodeActionContext.deleteSelectedNode = deleteSelectedNode;
+assetActionContext.deleteSelectedNode = deleteSelectedNode;
 Object.assign(
   editorActionContext,
   scriptActionContext,
@@ -799,14 +849,66 @@ const lifecycleContext: Record<string, unknown> = {
   log,
   refreshAssets,
   subscribeToAssetChanges,
+  restoreSceneFromScripts,
+  assetError,
   capturingMovementKey,
   captureMovementKey,
   handleNodeShortcuts,
   unsubscribeAssets: null,
 };
+function setSpriteAnimationPreview(nodeId: number | null, frame: number | null): void {
+  if (nodeId === null) return;
+  const node = selectedNode.value;
+  if (
+    frame !== null &&
+    (bottomTab.value !== "animation" ||
+      node?.id !== nodeId ||
+      !node.assetId ||
+      !selectedNodeIsSprite.value ||
+      selectedAsset.value?.id !== node.assetId)
+  ) {
+    return;
+  }
+  gameViewport.value?.setImagePreviewFrame(String(nodeId), frame);
+}
+
+watch(selectedNodeId, (nodeId, previousNodeId) => {
+  if (previousNodeId !== null) {
+    gameViewport.value?.setImagePreviewFrame(String(previousNodeId), null);
+  }
+  if (nodeId !== null) gameViewport.value?.setImagePreviewFrame(String(nodeId), null);
+});
+watch(bottomTab, (tab, previousTab) => {
+  if (previousTab === "animation" && tab !== "animation" && selectedNodeId.value !== null) {
+    gameViewport.value?.setImagePreviewFrame(String(selectedNodeId.value), null);
+  }
+});
 watch(gridVisible, bindAction(handleGridVisibilityAction, lifecycleContext));
+let nodeSnapshotSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let nodeSnapshotSaveQueue = Promise.resolve();
+watch(nodes, () => {
+  if (nodeSnapshotSaveTimer !== null) clearTimeout(nodeSnapshotSaveTimer);
+  nodeSnapshotSaveTimer = setTimeout(() => {
+    nodeSnapshotSaveTimer = null;
+    nodeSnapshotSaveQueue = nodeSnapshotSaveQueue
+      .then(async () => {
+        for (const node of nodes.value) {
+          if (!node.scriptAssetId || node.scriptSource === undefined) continue;
+          await saveNodeScriptFile(node, node.scriptSource);
+        }
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Could not save scene node state.";
+        assetError.value = message;
+        log(`Scene node autosave failed: ${message}`);
+      });
+  }, 300);
+}, { deep: true });
 onMounted(bindAction(onEditorMountedAction, lifecycleContext));
-onUnmounted(bindAction(onEditorUnmountedAction, lifecycleContext));
+onUnmounted(() => {
+  if (nodeSnapshotSaveTimer !== null) clearTimeout(nodeSnapshotSaveTimer);
+  bindAction(onEditorUnmountedAction, lifecycleContext)();
+});
 </script>
 
 <template>
@@ -897,18 +999,19 @@ onUnmounted(bindAction(onEditorUnmountedAction, lifecycleContext));
             @contextmenu="openSceneContextMenu"
           >
             <div class="scene-tools">
-              <button type="button" title="Add a child node" aria-label="Add a child node" :disabled="!nodes.length" @click="openNodePicker('child')"><Plus :size="14" aria-hidden="true" /></button>
+              <button
+                type="button"
+                :title="nodes.length ? 'Add a child node' : 'Add a root node'"
+                :aria-label="nodes.length ? 'Add a child node' : 'Add a root node'"
+                @click="openNodePicker(nodes.length ? 'child' : 'root')"
+              ><Plus :size="14" aria-hidden="true" /></button>
               <button type="button" title="Instance a scene" aria-label="Instance a scene" disabled><FilePlus2 :size="14" aria-hidden="true" /></button>
               <input v-model="nodeFilter" aria-label="Filter nodes" placeholder="Filter Nodes" />
               <button type="button" title="Search nodes" aria-label="Search nodes"><Search :size="14" aria-hidden="true" /></button>
             </div>
 
             <template v-if="!nodes.length">
-              <div class="create-root-title"><strong>Create Root Node:</strong></div>
-              <button type="button" class="root-choice" @click="createRoot('Node2D')"><Grid2X2 :size="14" aria-hidden="true" />2D Scene</button>
-              <button type="button" class="root-choice" @click="createRoot('Control')"><PanelLeft :size="14" aria-hidden="true" />User Interface</button>
-              <button type="button" class="root-choice" @click="openNodePicker('root')"><Plus :size="14" aria-hidden="true" />Other Node</button>
-              <p class="camera-note">A 2D scene starts without a Camera2D. Add one with Other Node if needed.</p>
+              <p class="empty-scene-hint">Add a root node with the + button to start your scene.</p>
             </template>
             <div v-else class="scene-tree" role="tree" aria-label="Scene tree">
               <Drag
@@ -947,12 +1050,14 @@ onUnmounted(bindAction(onEditorUnmountedAction, lifecycleContext));
           :history="history"
           :error="assetError"
           :refresh-assets="refreshAssets"
+          :delete-assets="deleteAssetsFromProject"
           :record-history="recordHistory"
           :log="log"
           @update:error="assetError = $event"
           @select-asset="addAssetToScene"
           @delete-asset="deleteAsset"
           @open-script-asset="openScriptAsset"
+          @open-project-folder="openProjectFolderScene"
           @files-dropped="importDroppedFiles"
         />
       </aside>
@@ -1052,7 +1157,7 @@ onUnmounted(bindAction(onEditorUnmountedAction, lifecycleContext));
             />
           </Drag>
           <div class="viewport-zoom-hud" @pointerdown.stop @contextmenu.stop.prevent>
-            <button type="button" aria-label="Zoom out" title="Zoom out" @click="viewportZoom = Math.max(0.5, Number((viewportZoom - 0.1).toFixed(1))); gameViewport?.setZoom(viewportZoom)"><ZoomOut :size="13" aria-hidden="true" /></button>
+            <button type="button" aria-label="Zoom out" title="Zoom out" @click="viewportZoom = Math.max(0.1, Number((viewportZoom - 0.1).toFixed(1))); gameViewport?.setZoom(viewportZoom)"><ZoomOut :size="13" aria-hidden="true" /></button>
             <output>{{ Math.round(viewportZoom * 100) }}%</output>
             <button type="button" aria-label="Zoom in" title="Zoom in" @click="viewportZoom = Math.min(2.5, Number((viewportZoom + 0.1).toFixed(1))); gameViewport?.setZoom(viewportZoom)"><ZoomIn :size="13" aria-hidden="true" /></button>
             <button type="button" aria-label="Reset view" title="Reset view" @click="resetViewport"><ScanEye :size="13" aria-hidden="true" /></button>
@@ -1125,6 +1230,7 @@ onUnmounted(bindAction(onEditorUnmountedAction, lifecycleContext));
             :node="selectedNode"
             :mode="bottomTab"
             @select-frame="selectSpriteFrame"
+            @preview-frame="setSpriteAnimationPreview"
             />
           </Drag>
         </section>
@@ -1240,6 +1346,7 @@ onUnmounted(bindAction(onEditorUnmountedAction, lifecycleContext));
       :generated-imports="generatedScriptImports"
       :animation-targets="animationScriptTargets"
       :saving="scriptSaving"
+      :save-error="assetError"
       @close="scriptEditorOpen = false"
       @save="saveNodeScript"
       @connect="connectAnimationScript"
@@ -1565,58 +1672,8 @@ onUnmounted(bindAction(onEditorUnmountedAction, lifecycleContext));
   font-size: 10px;
 }
 
-.create-root-title {
-  display: flex;
-  min-height: 29px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 8px;
-  color: #cacbd2;
-}
-
-.create-root-title button {
-  border: 0;
-  background: transparent;
-  color: #b4b6c0;
-}
-
-.root-choice {
-  display: flex;
-  width: calc(100% - 8px);
-  height: 33px;
-  align-items: center;
-  gap: 8px;
-  margin: 3px 4px;
-  padding: 0 9px;
-  border: 1px solid #4a4b53;
-  border-radius: 5px;
-  background: #3a3b41;
-  color: #e0e0e5;
-}
-
-.root-choice:hover:not(:disabled) {
-  border-color: #7d7e87;
-  background: #46474e;
-}
-
-.root-dot {
-  width: 10px;
-  height: 10px;
-  border: 2px solid #75a8fa;
-  border-radius: 50%;
-}
-
-.root-ui {
-  border-color: #69d186;
-}
-
-.other-node-icon {
-  color: #d3d4dc;
-  font-size: 16px;
-}
-
-.camera-note {
-  margin: 10px 9px;
+.empty-scene-hint {
+  margin: 14px 9px;
   color: #90929e;
   font-size: 9px;
   line-height: 1.4;

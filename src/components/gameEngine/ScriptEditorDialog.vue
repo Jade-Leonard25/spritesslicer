@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { defineAsyncComponent, ref, watch } from "vue";
 import { BookOpen, Code2, Link2, Save, Unlink, X } from "@lucide/vue";
 import Dialog from "../ui/Dialog.vue";
 import Button from "../ui/Button.vue";
+import MiniIDEEditorFallback from "../ui/MiniIDEEditorFallback.vue";
+
+const MiniIDEEditor = defineAsyncComponent({
+  loader: () => import("../ui/MiniIDEEditor.vue"),
+  loadingComponent: MiniIDEEditorFallback,
+  errorComponent: MiniIDEEditorFallback,
+  delay: 0,
+});
 
 export interface ScriptAnimationTarget {
   id: number;
@@ -19,6 +27,7 @@ const props = defineProps<{
   generatedImports: string;
   animationTargets: ScriptAnimationTarget[];
   saving?: boolean;
+  saveError?: string;
 }>();
 
 const emit = defineEmits<{
@@ -76,7 +85,7 @@ watch(
     <section class="script-connections">
       <div class="script-connections-heading">
         <strong>Animation connections</strong>
-        <span>Connect AnimatedSprite2D nodes to generate imports.</span>
+        <span>Connect AnimatedSprite2D nodes here; child-node imports appear below.</span>
       </div>
       <div class="script-connect-controls">
         <select v-model="selectedTargetId" aria-label="Animated sprite to connect">
@@ -110,20 +119,17 @@ watch(
 
     <section v-if="generatedImports" class="script-generated-imports">
       <strong>Generated imports</strong>
-      <pre>{{ generatedImports }}</pre>
+      <p>Shown at the top of the JavaScript source below and included in the saved file.</p>
     </section>
 
     <label class="script-editor-label" for="node-script-source">JavaScript source</label>
-    <textarea
+    <MiniIDEEditor
       id="node-script-source"
       v-model="draft"
-      class="script-code-editor"
-      aria-label="JavaScript source"
-      autocomplete="off"
-      autocapitalize="off"
-      spellcheck="false"
       :disabled="saving"
-    ></textarea>
+      label="JavaScript source"
+    />
+    <p v-if="saveError" class="script-save-error" role="alert">{{ saveError }}</p>
 
     <footer class="script-dialog-footer">
       <span>Editing only · scripts do not run in the scene yet.</span>
@@ -277,15 +283,20 @@ watch(
   background: #1a1b21;
 }
 
-.script-generated-imports pre {
-  margin: 5px 0 0;
-  overflow: auto;
-  color: #b6d6ad;
-  font: 10px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+.script-generated-imports p {
+  margin: 4px 0 0;
+  color: #999ba8;
+  font-size: 9px;
 }
 
 .script-editor-label {
   margin-bottom: -5px;
+}
+
+.script-save-error {
+  margin: -4px 0 0;
+  color: #ffaaa7;
+  font-size: 10px;
 }
 
 .script-code-editor {

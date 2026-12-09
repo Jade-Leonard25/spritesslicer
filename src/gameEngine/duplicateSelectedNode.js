@@ -45,10 +45,14 @@ export async function duplicateSelectedNode(context) {
     if (!source.assetId) {
       if (!(await context.ensureNodeRegistered(duplicate))) return;
     }
-    if (duplicate.scriptSource !== undefined) {
-      await context.saveNodeScriptFile(duplicate, duplicate.scriptSource);
-    }
+    await context.syncNodeScript(duplicate);
     context.nodes.value.push(duplicate);
+    try {
+      await context.syncNodeScriptParents([duplicate.parentId]);
+    } catch (error) {
+      context.assetError.value = error instanceof Error ? error.message : "Could not update the parent script imports.";
+      context.log(`Node was duplicated, but its parent script could not be updated: ${context.assetError.value}`);
+    }
     context.selectedNodeId.value = duplicate.id;
     context.recordHistory(`Duplicated ${source.name}`);
     context.log(`${source.name} duplicated.`);

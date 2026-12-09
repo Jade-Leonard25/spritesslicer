@@ -5,6 +5,13 @@ export async function openScriptAsset(context, asset) {
     return;
   }
   try {
+    if (asset.name === "index.js") {
+      await context.syncProjectNodeImports(
+        undefined,
+        typeof asset.details.folderId === "string" ? asset.details.folderId : undefined,
+        asset.id,
+      );
+    }
     const script = await context.getProjectAsset(asset.id);
     if (!script || script.kind !== "script") throw new Error("This script file is no longer available.");
     context.standaloneScriptSource.value = await script.blob.text();

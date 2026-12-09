@@ -25,6 +25,7 @@ export async function assignImageToNode(context, node, asset) {
   try {
     await viewport.addImageAsset(String(node.id), storedAsset.blob);
     node.assetId = asset.id;
+    if (node.scriptSource === undefined) await context.syncNodeScript(node);
     viewport.setNodeTransform(String(node.id), {
       x: node.x,
       y: node.y,

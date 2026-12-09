@@ -32,10 +32,21 @@ export function scriptSlug(node) {
   return /^[a-z_$]/.test(slug) ? slug : `node_${slug}`;
 }
 export function nodeScriptFileName(node) {
-  return `${scriptSlug(node)}-${node.id}.js`;
+  const fileSlug = node.name
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^[.-]+|[.-]+$/g, "") || `node-${node.id}`;
+  return `${fileSlug}-${node.id}.js`;
 }
 export function defaultNodeScript(node) {
-  return `export const ${scriptSlug(node)} = {
+  const symbol = scriptSlug(node);
+  return `import { Container } from "pixi.js";
+
+const instance = new Container();
+instance.label = ${JSON.stringify(node.name)};
+
+export const ${symbol} = {
+  instance,
   ready() {},
   update(delta) {},
 };

@@ -20,7 +20,7 @@ interface Point {
 }
 
 export class Camera {
-  public minZoom = 0.5;
+  public minZoom = 0.1;
   public maxZoom = 2.5;
   public zoom = 1;
 

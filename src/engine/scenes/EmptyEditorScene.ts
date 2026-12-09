@@ -17,6 +17,26 @@ export interface MovementControllerConfig {
 
 export type ViewportTool = "select" | "move" | "rotate" | "scale";
 
+type ImageSpriteState = {
+  sprite: Sprite;
+  url: string;
+  texture: Texture;
+  frameTexture: Texture | null;
+  previewFrameTexture: Texture | null;
+  columns: number;
+  rows: number;
+  frame: number;
+  marginLeft: number;
+  marginTop: number;
+  marginRight: number;
+  marginBottom: number;
+  spacingX: number;
+  spacingY: number;
+  animationPlaying: boolean;
+  animationFps: number;
+  animationElapsed: number;
+};
+
 async function loadPixiTexture(imageUrl: string): Promise<Texture> {
   const image = new Image();
   image.src = imageUrl;
@@ -40,27 +60,8 @@ export class EmptyEditorScene extends Scene {
   private readonly grid = new Graphics();
   private readonly nodeContainers = new Map<string, Container>();
   private readonly editorMarkers = new Map<string, Graphics>();
-  private readonly imageSprites = new Map<
-    string,
-    {
-      sprite: Sprite;
-      url: string;
-      texture: Texture;
-      frameTexture: Texture | null;
-      columns: number;
-      rows: number;
-      frame: number;
-      marginLeft: number;
-      marginTop: number;
-      marginRight: number;
-      marginBottom: number;
-      spacingX: number;
-      spacingY: number;
-      animationPlaying: boolean;
-      animationFps: number;
-      animationElapsed: number;
-    }
-  >();
+  private readonly imageSprites = new Map<string, ImageSpriteState>();
+  private readonly imagePreviewFrames = new Map<string, number>();
   private camera: Camera | null = null;
   private gridSize = 32;
   private draggedSpriteId: string | null = null;
@@ -308,12 +309,15 @@ export class EmptyEditorScene extends Scene {
       }
       existing.frameTexture?.destroy(false);
       existing.frameTexture = null;
+      existing.previewFrameTexture?.destroy(false);
+      existing.previewFrameTexture = null;
       existing.texture = texture;
       existing.url = imageUrl;
       existing.columns = 1;
       existing.rows = 1;
       existing.frame = 0;
       existing.sprite = replacement;
+      this.applyImagePreviewFrame(id, existing);
       container.hitArea = null;
       if (!previousTexture.destroyed) previousTexture.destroy(true);
       URL.revokeObjectURL(previousUrl);
@@ -337,6 +341,7 @@ export class EmptyEditorScene extends Scene {
       url: imageUrl,
       texture,
       frameTexture: null,
+      previewFrameTexture: null,
       columns: 1,
       rows: 1,
       frame: 0,
@@ -350,6 +355,8 @@ export class EmptyEditorScene extends Scene {
       animationFps: 8,
       animationElapsed: 0,
     });
+    const image = this.imageSprites.get(id);
+    if (image) this.applyImagePreviewFrame(id, image);
   }
 
   public setImageFrame(
@@ -381,7 +388,8 @@ export class EmptyEditorScene extends Scene {
       image.marginRight === 0 &&
       image.marginBottom === 0
     ) {
-      image.sprite.texture = image.texture;
+      this.updateImageSpriteTexture(image);
+      this.applyImagePreviewFrame(id, image);
       return;
     }
 
@@ -389,7 +397,25 @@ export class EmptyEditorScene extends Scene {
       source: image.texture.source,
       frame: new Rectangle(rect.x, rect.y, rect.width, rect.height),
     });
-    image.sprite.texture = image.frameTexture;
+    this.updateImageSpriteTexture(image);
+    this.applyImagePreviewFrame(id, image);
+  }
+
+  public setImagePreviewFrame(id: string, frame: number | null): void {
+    if (frame === null) {
+      this.imagePreviewFrames.delete(id);
+      const image = this.imageSprites.get(id);
+      if (!image) return;
+      image.previewFrameTexture?.destroy(false);
+      image.previewFrameTexture = null;
+      this.updateImageSpriteTexture(image);
+      return;
+    }
+
+    if (!Number.isInteger(frame) || frame < 0) return;
+    this.imagePreviewFrames.set(id, frame);
+    const image = this.imageSprites.get(id);
+    if (image) this.applyImagePreviewFrame(id, image);
   }
 
   public setImageAnimation(
@@ -424,11 +450,13 @@ export class EmptyEditorScene extends Scene {
   }
 
   public clearImageAsset(id: string): void {
+    this.imagePreviewFrames.delete(id);
     const image = this.imageSprites.get(id);
     if (!image) return;
     this.imageSprites.delete(id);
     if (this.draggedSpriteId === id) this.draggedSpriteId = null;
     image.frameTexture?.destroy(false);
+    image.previewFrameTexture?.destroy(false);
     image.sprite.removeFromParent();
     if (!image.sprite.destroyed) {
       image.sprite.destroy({ texture: false, textureSource: false });
@@ -472,7 +500,9 @@ export class EmptyEditorScene extends Scene {
     this.draggedSpriteId = this.draggedSpriteId === id ? null : this.draggedSpriteId;
     if (image) {
       this.imageSprites.delete(id);
+      this.imagePreviewFrames.delete(id);
       image.frameTexture?.destroy(false);
+      image.previewFrameTexture?.destroy(false);
       image.sprite.removeFromParent();
       if (!image.sprite.destroyed) {
         image.sprite.destroy({ texture: false, textureSource: false });
@@ -502,8 +532,10 @@ export class EmptyEditorScene extends Scene {
   public async clearImageAssets(): Promise<void> {
     const loadedAssets = [...this.imageSprites.values()];
     this.imageSprites.clear();
-    for (const { sprite, url, texture, frameTexture } of loadedAssets) {
+    this.imagePreviewFrames.clear();
+    for (const { sprite, url, texture, frameTexture, previewFrameTexture } of loadedAssets) {
       frameTexture?.destroy(false);
+      previewFrameTexture?.destroy(false);
       sprite.removeFromParent();
       if (!sprite.destroyed) {
         sprite.destroy({ texture: false, textureSource: false });
@@ -520,6 +552,45 @@ export class EmptyEditorScene extends Scene {
     });
     this.camera?.destroy();
     this.camera = null;
+  }
+
+  private applyImagePreviewFrame(
+    id: string,
+    image: ImageSpriteState,
+  ): void {
+    const frame = this.imagePreviewFrames.get(id);
+    if (frame === undefined) return;
+    if (frame >= image.columns * image.rows) {
+      image.previewFrameTexture?.destroy(false);
+      image.previewFrameTexture = null;
+      this.updateImageSpriteTexture(image);
+      return;
+    }
+
+    const rect = getSpriteFrameRect(image.texture.width, image.texture.height, {
+      columns: image.columns,
+      rows: image.rows,
+      frame,
+      marginLeft: image.marginLeft,
+      marginTop: image.marginTop,
+      marginRight: image.marginRight,
+      marginBottom: image.marginBottom,
+      spacingX: image.spacingX,
+      spacingY: image.spacingY,
+    });
+    image.previewFrameTexture?.destroy(false);
+    image.previewFrameTexture = new Texture({
+      source: image.texture.source,
+      frame: new Rectangle(rect.x, rect.y, rect.width, rect.height),
+    });
+    this.updateImageSpriteTexture(image);
+  }
+
+  private updateImageSpriteTexture(
+    image: ImageSpriteState,
+  ): void {
+    image.sprite.texture =
+      image.previewFrameTexture ?? image.frameTexture ?? image.texture;
   }
 
   private drawGrid(): void {

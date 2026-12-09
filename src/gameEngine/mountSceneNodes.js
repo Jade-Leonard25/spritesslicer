@@ -27,9 +27,8 @@ export async function mountSceneNodes(context, sceneNodes) {
         fps: node.animationFps ?? 8,
       });
     }
-    if (node.scriptSource !== undefined) {
-      await context.saveNodeScriptFile(node, node.scriptSource);
-    }
+    await context.syncNodeScript(node, { syncImports: false });
   }
+  await context.syncProjectNodeImports();
   viewport.setMovementControllers(context.movementControllers.value);
 }

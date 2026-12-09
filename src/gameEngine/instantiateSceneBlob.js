@@ -95,6 +95,7 @@ export async function instantiateSceneBlob(context, blob, sourceName, position, 
 
     context.nodes.value = [...context.nodes.value, ...importedNodes];
     await context.mountSceneNodes(importedNodes);
+    if (instanceParent) await context.syncNodeScriptParents([instanceParent.id]);
     context.sortSceneTree();
     context.selectedNodeId.value =
       importedNodes.find((node) => node.parentId === null)?.id ?? importedNodes[0]?.id ?? context.selectedNodeId.value;

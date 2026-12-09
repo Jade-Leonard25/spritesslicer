@@ -20,5 +20,11 @@ export async function placeAssetAtWorldPosition(context, asset, worldX, worldY) 
   };
   await context.assignImageToNode(node, asset);
   context.nodes.value.push(node);
+  try {
+    await context.syncNodeScriptParents([root.id]);
+  } catch (error) {
+    context.assetError.value = error instanceof Error ? error.message : "Could not update the parent script imports.";
+    context.log(`Sprite was placed, but its parent script could not be updated: ${context.assetError.value}`);
+  }
   context.selectedNodeId.value = node.id;
 }

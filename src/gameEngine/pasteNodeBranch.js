@@ -66,6 +66,7 @@ export async function pasteNodeBranch(context) {
     }
     context.nodes.value = [...context.nodes.value, ...pastedNodes];
     await context.mountSceneNodes(pastedNodes);
+    if (parent) await context.syncNodeScriptParents([parent.id]);
     context.sortSceneTree();
     context.selectedNodeId.value = idMap.get(root.id) ?? null;
     context.recordHistory(`Pasted ${root.name} branch`);

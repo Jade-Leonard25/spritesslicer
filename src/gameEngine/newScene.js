@@ -17,6 +17,13 @@ export async function newScene(context) {
     };
     context.sceneTabs.value.push(newTab);
     context.activeSceneTabId.value = newTab.id;
+    try {
+      await context.syncProjectNodeImports();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not update project node imports.";
+      context.assetError.value = message;
+      context.log(`New scene was created, but project imports could not be updated: ${message}`);
+    }
     context.recordHistory("Created an empty scene tab");
     context.log("New scene tab created.");
   } catch (error) {

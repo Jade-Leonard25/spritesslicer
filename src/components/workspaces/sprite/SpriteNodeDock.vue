@@ -11,7 +11,7 @@ const props = defineProps({
   mode: { type: String, required: true },
 });
 
-const emit = defineEmits(["select-frame"]);
+const emit = defineEmits(["select-frame", "preview-frame"]);
 const slices = ref([]);
 const imageUrl = ref("");
 const error = ref("");
@@ -145,6 +145,7 @@ function toggleAnimationSlice(slice) {
 watch(
   () => [
     props.asset?.id,
+    props.node?.id,
     props.node?.rows,
     props.node?.columns,
     props.node?.marginLeft,
@@ -185,6 +186,7 @@ onUnmounted(() => {
       :slices="animationSlices"
       :source-image="imageUrl"
       :source-name="asset?.name ?? ''"
+      @preview-frame="emit('preview-frame', node?.id ?? null, $event)"
     />
     <p v-else-if="loading" class="sprite-dock-message">Loading image frames…</p>
     <p v-else-if="error" class="sprite-dock-message error" role="alert">{{ error }}</p>

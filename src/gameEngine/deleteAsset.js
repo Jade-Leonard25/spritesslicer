@@ -1,20 +1,23 @@
 export async function deleteAsset(context, asset) {
   try {
-    await context.deleteProjectAsset(asset.id);
-    const detachedScriptNode = asset.kind === "script"
+    const attachedScriptNode = asset.kind === "script"
       ? context.nodes.value.find((node) => node.scriptAssetId === asset.id)
       : undefined;
-    if (detachedScriptNode) {
-      detachedScriptNode.scriptAssetId = undefined;
-      detachedScriptNode.scriptSource = undefined;
-      detachedScriptNode.animationConnections = [];
-      for (const node of context.nodes.value) {
-        if (!node.animationConnections?.includes(detachedScriptNode.id)) continue;
-        node.animationConnections = node.animationConnections.filter((id) => id !== detachedScriptNode.id);
-        if (node.scriptSource !== undefined) {
-          await context.saveNodeScriptFile(node, node.scriptSource);
-        }
-      }
+    if (attachedScriptNode) {
+      await context.deleteSelectedNode(attachedScriptNode.id);
+      if (context.assets.value.some((entry) => entry.id === asset.id)) return;
+      context.log(`${asset.name} deleted from project assets with ${attachedScriptNode.name}.`);
+      return;
+    }
+
+    await context.deleteProjectAsset(asset.id);
+    if (asset.kind === "script") {
+      await context.syncProjectNodeImports(
+        undefined,
+        typeof asset.details.folderId === "string" ? asset.details.folderId : undefined,
+        undefined,
+        typeof asset.details.path === "string" ? asset.details.path : undefined,
+      );
     }
     for (const node of context.nodes.value) {
       if (node.assetId !== asset.id) continue;
@@ -32,10 +35,7 @@ export async function deleteAsset(context, asset) {
       node.animationPlaying = false;
     }
     await context.refreshAssets();
-    if (
-      context.editingScriptAssetId.value === asset.id ||
-      context.editingScriptNodeId.value === detachedScriptNode?.id
-    ) {
+    if (context.editingScriptAssetId.value === asset.id) {
       context.scriptEditorOpen.value = false;
       context.editingScriptAssetId.value = null;
       context.editingScriptNodeId.value = null;

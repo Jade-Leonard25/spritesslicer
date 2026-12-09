@@ -13,7 +13,7 @@ const props = defineProps({
   embedded: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["open-slicer", "asset-export"]);
+const emit = defineEmits(["open-slicer", "asset-export", "preview-frame"]);
 const frames = ref([]);
 const frameOrderUndo = ref([]);
 const currentIndex = ref(0);
@@ -34,12 +34,19 @@ watch(
     frameOrderUndo.value = [];
     frames.value = slices.map((slice) => ({
       id: slice.id,
+      frame: slice.frame,
       row: slice.row,
       column: slice.column,
       src: slice.processedSrc || slice.src,
     }));
     currentIndex.value = 0;
   },
+  { immediate: true },
+);
+
+watch(
+  currentFrame,
+  (frame) => emit("preview-frame", frame?.frame ?? null),
   { immediate: true },
 );
 
@@ -197,6 +204,7 @@ onMounted(() => window.addEventListener("keydown", handleUndoShortcut));
 onUnmounted(() => {
   window.removeEventListener("keydown", handleUndoShortcut);
   stopPlayback();
+  emit("preview-frame", null);
 });
 </script>
 
@@ -220,8 +228,9 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <div v-if="frames.length" class="sprite-animation-content" :style="{ '--animation-sidebar-width': `${sidebarWidth}px` }">
+    <div v-if="frames.length && !embedded" class="sprite-animation-content" :style="{ '--animation-sidebar-width': `${sidebarWidth}px` }">
       <motion.section
+        v-if="!embedded"
         class="sprite-animation-stage"
         :initial="{ opacity: 0, y: 8 }"
         :animate="{ opacity: 1, y: 0 }"
@@ -295,7 +304,7 @@ onUnmounted(() => {
       </aside>
     </div>
 
-    <div v-else class="sprite-animation-empty">
+    <div v-else-if="!frames.length" class="sprite-animation-empty">
       <div class="empty-state">
         <span class="empty-icon">SA</span>
         <h2>{{ sourceImage ? "No frames selected" : "No sliced sprites yet" }}</h2>
@@ -368,7 +377,7 @@ onUnmounted(() => {
 .sprite-animation.embedded .sprite-animation-toolbar { min-height: 28px; }
 .sprite-animation.embedded .sprite-animation-toolbar h2 { font-size: 11px; }
 .sprite-animation.embedded .sprite-animation-toolbar p { display: none; }
-.sprite-animation.embedded .sprite-animation-content { grid-template-columns: minmax(100px, 140px) minmax(0, 1fr); gap: 6px; }
+.sprite-animation.embedded .sprite-animation-content { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 6px; }
 .sprite-animation.embedded .animation-sidebar-resizer,
 .sprite-animation.embedded .sprite-animation-source,
 .sprite-animation.embedded .sprite-animation-instructions { display: none; }

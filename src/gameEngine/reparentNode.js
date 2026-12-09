@@ -1,6 +1,6 @@
 import { createSceneGraph } from "./sceneGraph.js";
 
-export function reparentNode(context, payload) {
+export async function reparentNode(context, payload) {
   if (payload.sourceType === "asset") {
     void context.assignDroppedAssetToNode(payload);
     return;
@@ -33,10 +33,19 @@ export function reparentNode(context, payload) {
     return;
   }
   try {
+    const previousParentId = source.parentId;
     viewport.reparentEditorNode(String(source.id), String(target.id));
     source.parentId = target.id;
     context.sortSceneTree();
-    context.assetError.value = "";
+    let parentScriptsSynced = true;
+    try {
+      await context.syncNodeScriptParents([previousParentId, target.id]);
+    } catch (error) {
+      parentScriptsSynced = false;
+      context.assetError.value = error instanceof Error ? error.message : "Could not update parent script imports.";
+      context.log(`Node was moved, but parent script imports could not be updated: ${context.assetError.value}`);
+    }
+    if (parentScriptsSynced) context.assetError.value = "";
     context.recordHistory(`Moved ${source.name} under ${target.name}`);
     context.log(`${source.name} moved under ${target.name}.`);
   } catch (error) {
