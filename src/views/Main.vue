@@ -7,27 +7,11 @@ import copilotIcon from "../assets/copilot.png";
 import { useSeo } from "../composables/useSeo";
 
 useSeo({
-  title: "Free 2D Game Engine & Scene Editor | FrameSlice",
+  title: "FrameSlice - Pixel Art and Sprite Studio",
   description:
-    "Build and preview 2D game scenes in FrameSlice, a free browser-based game engine. Arrange scene nodes, import sprite assets, and export your scene as JSON.",
+    "Create, slice, animate, and export game sprites and pixel art with FrameSlice.",
   path: "/",
   image: `${import.meta.env.VITE_SITE_URL || "https://spritesslicer.dashboard-slicer.workers.dev"}/icon-1024.png`,
-  schema: {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "FrameSlice",
-    applicationCategory: "DeveloperApplication",
-    operatingSystem: "Web",
-    url: "https://spritesslicer.dashboard-slicer.workers.dev/",
-    description:
-      "A browser-based 2D game engine and scene editor for composing nodes, importing image assets, previewing scenes, and exporting scene data.",
-    featureList: [
-      "Visual 2D scene and node editor",
-      "Import and reuse image assets in game scenes",
-      "Preview 2D scenes in the browser",
-      "Export scene data as JSON",
-    ],
-  },
 });
 
 const features = [

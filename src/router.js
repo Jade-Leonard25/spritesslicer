@@ -39,8 +39,8 @@ const router = createRouter({
       name: "home",
       component: Main,
       meta: {
-        title: "Free 2D Game Engine & Scene Editor | FrameSlice",
-        description: "Build and preview 2D game scenes in FrameSlice, a free browser-based game engine. Arrange scene nodes, import sprite assets, and export your scene as JSON.",
+        title: "FrameSlice - Pixel Art and Sprite Studio",
+        description: "Create, slice, animate, and export game sprites and pixel art with FrameSlice.",
         robots: "index, follow",
       },
     },
@@ -122,7 +122,7 @@ const router = createRouter({
 });
 
 router.afterEach((to) => {
-  const title = to.meta.title || "Free 2D Game Engine & Scene Editor | FrameSlice";
+  const title = to.meta.title || "FrameSlice - Pixel Art and Sprite Studio";
   const description = to.meta.description || "Build and preview 2D game scenes in FrameSlice. Compose scene nodes, import image assets, and export scene data as JSON.";
   const robots = to.meta.robots || "noindex, nofollow";
   const canonicalUrl = `${SITE_URL}${to.path === "/" ? "/" : to.path}`;
